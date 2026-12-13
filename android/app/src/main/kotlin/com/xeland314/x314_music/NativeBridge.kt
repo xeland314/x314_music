@@ -17,6 +17,9 @@ object NativeBridge {
     /** Lo registra la actividad visible; sin actividad no se puede elegir carpeta. */
     var folderPicker: ((MethodChannel.Result) -> Unit)? = null
 
+    /** También de la actividad: elegir los videos que se van a importar. */
+    var videoPicker: ((MethodChannel.Result) -> Unit)? = null
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
 
@@ -64,6 +67,13 @@ object NativeBridge {
             "pickFolder" -> folderPicker?.invoke(result)
                 ?: result.error("no_activity", "La app no está en pantalla", null)
 
+            "pickVideos" -> videoPicker?.invoke(result)
+                ?: result.error("no_activity", "La app no está en pantalla", null)
+
+            "canWrite" -> result.success(canWrite(context, call.arguments as? String))
+
+            "importVideo" -> importVideo(context, call, result)
+
             "hasAccess" -> result.success(hasAccess(context, call.arguments as? String))
 
             "listAudio" -> listAudio(context, call.arguments as? String, result)
@@ -95,6 +105,30 @@ object NativeBridge {
         uri != null && context.contentResolver.persistedUriPermissions.any {
             it.isReadPermission && it.uri == Uri.parse(uri)
         }
+
+    private fun canWrite(context: Context, uri: String?): Boolean =
+        uri != null && context.contentResolver.persistedUriPermissions.any {
+            it.isReadPermission && it.isWritePermission && it.uri == Uri.parse(uri)
+        }
+
+    private fun importVideo(context: Context, call: MethodCall, result: MethodChannel.Result) {
+        val video = Uri.parse(call.argument<String>("uri")!!)
+        val name = call.argument<String>("name")!!
+        val tree = Uri.parse(call.argument<String>("tree")!!)
+        val folder = call.argument<String>("folder")!!
+        io.execute {
+            val outcome = runCatching { AudioImporter.import(context, video, name, tree, folder) }
+            mainHandler.post {
+                outcome.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = {
+                        val code = (it as? AudioImporter.ImportException)?.code ?: "import_failed"
+                        result.error(code, it.message ?: "No se pudo importar", null)
+                    },
+                )
+            }
+        }
+    }
 
     private fun listAudio(context: Context, uri: String?, result: MethodChannel.Result) {
         if (uri == null) {

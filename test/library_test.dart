@@ -69,4 +69,47 @@ void main() {
     expect(library.error, isNotNull);
     expect(library.all.songs, hasLength(3));
   });
+
+  test('importar: un video que falla no detiene a los demás', () async {
+    final library = await open();
+    await library.pickFolder();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final saved = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'importVideo':
+          final args = call.arguments as Map;
+          if (args['name'] == 'mudo.mp4') {
+            throw PlatformException(code: 'no_audio', message: 'Sin audio');
+          }
+          saved.add('${args['folder']}/${args['name']}');
+          return null;
+        case 'hasAccess':
+          return true;
+        case 'listAudio':
+          return [
+            for (final s in saved) {'path': s, 'uri': 'content://$s'},
+          ];
+      }
+      return null;
+    });
+
+    final progress = <int>[];
+    library.addListener(() {
+      if (library.importing case final i?) progress.add(i.done);
+    });
+    final result = await library.importVideos([
+      (uri: 'content://a', name: 'a.webm'),
+      (uri: 'content://b', name: 'mudo.mp4'),
+      (uri: 'content://c', name: 'c.mp4'),
+    ], 'Nueva');
+
+    expect(result.added, 2);
+    expect(result.skipped, [(name: 'mudo.mp4', reason: 'Sin audio')]);
+    expect(progress, [0, 1, 2]);
+    expect(library.importing, isNull);
+    expect(library.folders.single.name, 'Nueva');
+    expect(library.folders.single.songs, hasLength(2));
+  });
 }

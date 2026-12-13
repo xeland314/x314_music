@@ -3,67 +3,103 @@ package com.xeland314.x314_music
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-/** Comparte el engine de audio_service y resuelve el selector de carpetas. */
+/** Comparte el engine de audio_service y resuelve los selectores de carpeta y videos. */
 class MainActivity : AudioServiceActivity() {
     private var pendingPick: MethodChannel.Result? = null
     private val folderPicker: (MethodChannel.Result) -> Unit = ::pickFolder
+    private val videoPicker: (MethodChannel.Result) -> Unit = ::pickVideos
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         NativeBridge.attach(this, flutterEngine)
         NativeBridge.folderPicker = folderPicker
+        NativeBridge.videoPicker = videoPicker
     }
 
-    private fun pickFolder(result: MethodChannel.Result) {
+    private fun pickFolder(result: MethodChannel.Result) = pick(
+        Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+            FOLDER_ACCESS or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+        ),
+        REQUEST_FOLDER,
+        result,
+    )
+
+    private fun pickVideos(result: MethodChannel.Result) = pick(
+        Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("video/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+        REQUEST_VIDEOS,
+        result,
+    )
+
+    private fun pick(intent: Intent, request: Int, result: MethodChannel.Result) {
         if (pendingPick != null) {
-            result.error("pick_in_progress", "Ya hay un selector de carpetas abierto", null)
+            result.error("pick_in_progress", "Ya hay un selector abierto", null)
             return
         }
         pendingPick = result
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
-        )
         try {
             @Suppress("DEPRECATION")
-            startActivityForResult(intent, REQUEST_FOLDER)
+            startActivityForResult(intent, request)
         } catch (e: ActivityNotFoundException) {
             pendingPick = null
-            result.error("pick_failed", "El teléfono no tiene selector de carpetas", null)
+            result.error("pick_failed", "El teléfono no tiene selector de archivos", null)
         }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode != REQUEST_FOLDER) {
+        if (requestCode != REQUEST_FOLDER && requestCode != REQUEST_VIDEOS) {
             @Suppress("DEPRECATION")
             super.onActivityResult(requestCode, resultCode, data)
             return
         }
         val result = pendingPick ?: return
         pendingPick = null
-        val uri = data?.data
-        if (resultCode != Activity.RESULT_OK || uri == null) {
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            result.success(null)
+        } else if (requestCode == REQUEST_VIDEOS) {
+            val clip = data.clipData
+            val uris = if (clip != null) {
+                (0 until clip.itemCount).map { clip.getItemAt(it).uri }
+            } else {
+                listOfNotNull(data.data)
+            }
+            result.success(uris.map { mapOf("uri" to it.toString(), "name" to nameOf(it)) })
+        } else {
+            keepFolder(data.data, result)
+        }
+    }
+
+    private fun keepFolder(uri: Uri?, result: MethodChannel.Result) {
+        if (uri == null) {
             result.success(null)
             return
         }
         try {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
+            contentResolver.takePersistableUriPermission(uri, FOLDER_ACCESS)
             result.success(uri.toString())
         } catch (e: SecurityException) {
             result.error("pick_failed", "Android no concedió acceso a la carpeta", e.message)
         }
     }
 
+    private fun nameOf(uri: Uri): String =
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?: uri.lastPathSegment.orEmpty()
+
     override fun onDestroy() {
         // Una actividad nueva puede haberse registrado antes de destruirse esta.
         if (NativeBridge.folderPicker === folderPicker) NativeBridge.folderPicker = null
+        if (NativeBridge.videoPicker === videoPicker) NativeBridge.videoPicker = null
         pendingPick?.success(null)
         pendingPick = null
         super.onDestroy()
@@ -71,5 +107,8 @@ class MainActivity : AudioServiceActivity() {
 
     private companion object {
         const val REQUEST_FOLDER = 3141
+        const val REQUEST_VIDEOS = 3142
+        const val FOLDER_ACCESS =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
 }

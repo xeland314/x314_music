@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../library.dart';
 import '../player.dart';
+import 'import_flow.dart';
 import 'mini_player.dart';
 import 'playlist_page.dart';
 import 'theme.dart';
@@ -25,6 +26,11 @@ class HomePage extends StatelessWidget {
               onSelected: (action) => action(),
               itemBuilder: (_) => [
                 PopupMenuItem(
+                  value: () => importVideos(context, library),
+                  enabled: library.importing == null,
+                  child: const Text('Importar videos'),
+                ),
+                PopupMenuItem(
                   value: library.scan,
                   child: const Text('Buscar canciones nuevas'),
                 ),
@@ -35,18 +41,34 @@ class HomePage extends StatelessWidget {
               ],
             ),
         ],
-        bottom: library.scanning
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(),
-              )
-            : null,
+        bottom: _progress(library),
       ),
       body: library.isEmpty
           ? _Welcome(library: library)
           : _Playlists(library: library, player: player),
       bottomNavigationBar: MiniPlayer(library: library, player: player),
     ),
+  );
+}
+
+PreferredSizeWidget? _progress(Library library) {
+  final importing = library.importing;
+  if (importing != null) {
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(40),
+      child: Column(
+        children: [
+          Text('Importando ${importing.done + 1} de ${importing.total}…'),
+          const SizedBox(height: 12),
+          LinearProgressIndicator(value: importing.done / importing.total),
+        ],
+      ),
+    );
+  }
+  if (!library.scanning) return null;
+  return const PreferredSize(
+    preferredSize: Size.fromHeight(4),
+    child: LinearProgressIndicator(),
   );
 }
 

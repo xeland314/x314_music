@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 
-/// Puente con Android: carpeta elegida (SAF) y widget de inicio.
+typedef Video = ({String uri, String name});
+
+/// Puente con Android: carpeta elegida (SAF), importación y widget de inicio.
 class Native {
   static const _channel = MethodChannel('x314/native');
 
@@ -19,6 +21,34 @@ class Native {
         (path: f['path']! as String, uri: f['uri']! as String),
     ];
   }
+
+  /// Si la carpeta se eligió con permiso para guardar canciones en ella.
+  Future<bool> canWrite(String uri) async =>
+      await _channel.invokeMethod<bool>('canWrite', uri) ?? false;
+
+  /// Videos elegidos por el usuario; vacío si cancela.
+  Future<List<Video>> pickVideos() async {
+    final videos = await _channel.invokeListMethod<Map<Object?, Object?>>(
+      'pickVideos',
+    );
+    return [
+      for (final v in videos ?? const <Map<Object?, Object?>>[])
+        (uri: v['uri']! as String, name: v['name']! as String),
+    ];
+  }
+
+  /// Guarda el audio de [video] en [folder], relativa a [tree]. Lanza
+  /// [PlatformException]: exists, no_audio, unsupported o import_failed.
+  Future<void> importVideo(
+    Video video, {
+    required String tree,
+    required String folder,
+  }) => _channel.invokeMethod<void>('importVideo', {
+    'uri': video.uri,
+    'name': video.name,
+    'tree': tree,
+    'folder': folder,
+  });
 
   Future<void> updateWidget({
     String? title,

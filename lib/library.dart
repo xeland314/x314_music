@@ -20,6 +20,12 @@ class Playlist {
   String get id => '${kind.name}:$name';
 }
 
+/// Resultado de una importación: cuántas entraron y por qué fallaron las demás.
+typedef ImportResult = ({
+  int added,
+  List<({String name, String reason})> skipped,
+});
+
 /// Canciones de la carpeta elegida, favoritos y nombres editados.
 class Library extends ChangeNotifier {
   Library(this._prefs, this._native) {
@@ -45,6 +51,9 @@ class Library extends ChangeNotifier {
 
   bool scanning = false;
   String? error;
+
+  /// Avance de la importación en curso, o null si no hay ninguna.
+  ({int done, int total})? importing;
 
   String? get folderUri => _prefs.getString('folder');
   bool get isEmpty => _songs.isEmpty;
@@ -117,6 +126,38 @@ class Library extends ChangeNotifier {
       scanning = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> canImport() async {
+    final folder = folderUri;
+    return folder != null && await _native.canWrite(folder);
+  }
+
+  Future<List<Video>> pickVideos() => _native.pickVideos();
+
+  /// Extrae el audio de [videos] a la subcarpeta [folder]. Un video que falla
+  /// no detiene a los demás.
+  Future<ImportResult> importVideos(List<Video> videos, String folder) async {
+    final tree = folderUri!;
+    var added = 0;
+    final skipped = <({String name, String reason})>[];
+    try {
+      for (final (i, video) in videos.indexed) {
+        importing = (done: i, total: videos.length);
+        notifyListeners();
+        try {
+          await _native.importVideo(video, tree: tree, folder: folder);
+          added++;
+        } on PlatformException catch (e) {
+          skipped.add((name: video.name, reason: e.message ?? e.code));
+        }
+      }
+    } finally {
+      importing = null;
+      notifyListeners();
+    }
+    if (added > 0) await scan();
+    return (added: added, skipped: skipped);
   }
 
   Future<void> toggleFavorite(String path) async {

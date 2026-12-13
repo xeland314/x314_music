@@ -9,6 +9,9 @@ Reproductor Android para música local. Cada subcarpeta de la carpeta elegida es
 Copia el audio de los videos (MP4, WebM, MKV) sin recomprimir, de `~/Personal/Musica` a
 `~/Música/x314_music`. Después copia esa carpeta al teléfono (por ejemplo, a `Music/`).
 
+También se puede hacer desde el teléfono, sin la PC: menú → **Importar videos**.
+Admite MP4 con audio AAC y WebM con Opus (este último, desde Android 10).
+
 ## Compilar e instalar
 
     flutter build apk --release --split-per-abi
