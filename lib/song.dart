@@ -1,0 +1,101 @@
+import 'package:flutter/foundation.dart';
+
+/// Una canción de la carpeta elegida. [path] (relativa a esa carpeta) es su
+/// identidad: favoritos y ediciones sobreviven a un nuevo escaneo.
+@immutable
+class Song {
+  const Song({
+    required this.path,
+    required this.uri,
+    required this.title,
+    required this.artist,
+  });
+
+  factory Song.fromFile({
+    required String path,
+    required String uri,
+    SongNames? edited,
+  }) {
+    final names = edited ?? SongNames.fromFileName(path.split('/').last);
+    return Song(path: path, uri: uri, title: names.title, artist: names.artist);
+  }
+
+  final String path;
+  final String uri;
+  final String title;
+  final String artist;
+
+  /// Subcarpeta que la contiene; vacía si está en la raíz.
+  String get folder {
+    final cut = path.lastIndexOf('/');
+    return cut < 0 ? '' : path.substring(0, cut);
+  }
+
+  String get fileName => path.split('/').last;
+}
+
+/// Título y artista, deducidos del nombre de archivo o editados a mano.
+@immutable
+class SongNames {
+  const SongNames({required this.title, required this.artist});
+
+  static final _extension = RegExp(r'\.[A-Za-z0-9]{2,4}$');
+  static final _copyMark = RegExp(r'\[\d+\]\s*$');
+  static final _noiseGroup = RegExp(
+    r'[(\[（［【『][^)\]）］】』]*'
+    r'(?:official|lyrics?|\bvideo\b|\baudio\b|\bletra\b|\bm/?v\b|\bamv\b|sub español)'
+    r'[^)\]）］】』]*[)\]）］】』]',
+    caseSensitive: false,
+    unicode: true,
+  );
+  static final _noiseTail = RegExp(
+    r'\s+(?:official\s+)?(?:music\s+video|m-?v|lyrics)\s*$',
+    caseSensitive: false,
+  );
+  static final _separator = RegExp(r'\s+[-–—_]\s+|_|\s{2,}');
+  static final _edges = RegExp(r'^[\s\-–—_]+|[\s\-–—_]+$');
+
+  /// "Bon Jovi   Always (Official Video)[1].m4a" → Bon Jovi / Always.
+  factory SongNames.fromFileName(String fileName) {
+    final base = fileName.replaceFirst(_extension, '');
+    var text = base.replaceAll('u0026', '&').replaceFirst(_copyMark, '');
+
+    // "Castle of Glass (Official Video)   Linkin Park": aquí el título va
+    // primero, porque la etiqueta acompaña al título y no al artista.
+    final noise = _noiseGroup.firstMatch(text);
+    final titleFirst =
+        noise != null &&
+        noise.start > 0 &&
+        !_separator.hasMatch(text.substring(0, noise.start).trim()) &&
+        RegExp(r'^\s{2,}\S').hasMatch(text.substring(noise.end));
+
+    text = text
+        .replaceAll(_noiseGroup, titleFirst ? '   ' : ' ')
+        .replaceFirst(_noiseTail, '')
+        .replaceAll(_edges, '');
+    // Quitar una etiqueta puede dejar dos espacios que no separan nada.
+    if (noise != null && !titleFirst) {
+      text = text.replaceAll(RegExp(r'(?<=\S) {2}(?=\S)'), ' ');
+    }
+    if (text.isEmpty) return SongNames(title: base, artist: '');
+
+    final split = _separator.firstMatch(text);
+    if (split == null || split.start == 0) {
+      return SongNames(title: text, artist: '');
+    }
+    final left = text.substring(0, split.start).replaceAll(_edges, '');
+    final right = text
+        .substring(split.end)
+        .replaceAll(_edges, '')
+        .replaceAll(RegExp(r'\s{2,}'), ' ');
+    if (left.isEmpty || right.isEmpty) {
+      return SongNames(title: text, artist: '');
+    }
+    return titleFirst
+        ? SongNames(title: left, artist: right)
+        : SongNames(title: right, artist: left);
+  }
+
+  final String title;
+  final String artist;
+}

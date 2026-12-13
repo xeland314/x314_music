@@ -1,0 +1,23 @@
+# x314 music
+
+Reproductor Android para música local. Cada subcarpeta de la carpeta elegida es una playlist.
+
+## Pasar la música al teléfono
+
+    tool/extraer_audio.sh [ORIGEN] [DESTINO]
+
+Copia el audio de los videos sin recomprimir, de `~/Personal/Musica` a
+`~/Música/x314_music`. Después copia esa carpeta al teléfono (por ejemplo, a `Music/`).
+
+## Compilar e instalar
+
+    flutter build apk --release --split-per-abi
+    adb install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+
+## Pruebas
+
+    flutter test                                  # sin teléfono
+    flutter test integration_test -d <dispositivo> # con audio real
+
+La prueba de integración borra los datos de la app en ese dispositivo
+(carpeta elegida, favoritos y nombres editados): usa un emulador.
