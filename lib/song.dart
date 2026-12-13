@@ -43,14 +43,24 @@ class SongNames {
   static final _copyMark = RegExp(r'\[\d+\]\s*$');
   static final _noiseGroup = RegExp(
     r'[(\[（［【『][^)\]）］】』]*'
-    r'(?:official|lyrics?|\bvideo\b|\baudio\b|\bletra\b|\bm/?v\b|\bamv\b|sub español)'
+    r'(?:official|lyrics?|\bvideo\b|\baudio\b|\bletra\b|\bm/?v\b|\bamv\b|sub\.? español)'
     r'[^)\]）］】』]*[)\]）］】』]',
     caseSensitive: false,
     unicode: true,
   );
   static final _noiseTail = RegExp(
-    r'\s+(?:official\s+)?(?:music\s+video|m-?v|lyrics)\s*$',
+    r'\s+(?:official\s+)?(?:(?:music|lyric)\s+video|m[-/]?v|lyrics)\s*$',
     caseSensitive: false,
+  );
+  // Seal (yt-dlp) termina los nombres con el ID del video: "[hbcGx4MGUMg]".
+  static final _videoId = RegExp(r'\s*\[[\w-]{11}\]$');
+  static final _channelTail = RegExp(
+    r'\s*(?:\||//|\s-\s+sub español|\slyrics\b|\s@\w+$).*$',
+    caseSensitive: false,
+  );
+  // "TWICE 「Doughnut」", "NAYEON “BOY”".
+  static final _quotedTitle = RegExp(
+    r'''^(.+?)\s*(?:'(.+)'|"(.+)"|“(.+)”|「(.+)」)$''',
   );
   static final _separator = RegExp(r'\s+[-–—_]\s+|_|\s{2,}');
   static final _edges = RegExp(r'^[\s\-–—_]+|[\s\-–—_]+$');
@@ -59,6 +69,14 @@ class SongNames {
   factory SongNames.fromFileName(String fileName) {
     final base = fileName.replaceFirst(_extension, '');
     var text = base.replaceAll('u0026', '&').replaceFirst(_copyMark, '');
+    if (_videoId.hasMatch(text)) {
+      text = text
+          .replaceFirst(_videoId, '')
+          .replaceAll('⧸', '/')
+          .replaceAll('＂', '"')
+          .replaceAll('｜', '|')
+          .replaceFirst(_channelTail, '');
+    }
 
     // "Castle of Glass (Official Video)   Linkin Park": aquí el título va
     // primero, porque la etiqueta acompaña al título y no al artista.
@@ -81,6 +99,11 @@ class SongNames {
 
     final split = _separator.firstMatch(text);
     if (split == null || split.start == 0) {
+      final quoted = _quotedTitle.firstMatch(text);
+      if (quoted != null) {
+        final title = [2, 3, 4, 5].map(quoted.group).nonNulls.first;
+        return SongNames(title: title, artist: quoted.group(1)!);
+      }
       return SongNames(title: text, artist: '');
     }
     final left = text.substring(0, split.start).replaceAll(_edges, '');

@@ -30,7 +30,23 @@ void main() {
     ),
     "BLACKPINK - 'STAY' M-V.m4a": ('BLACKPINK', "'STAY'"),
     '[MV] IU(아이유)_LILAC(라일락).m4a': ('IU(아이유)', 'LILAC(라일락)'),
-    'TWICE 「Doughnut」 Music Video.m4a': ('', 'TWICE 「Doughnut」'),
+    'TWICE 「Doughnut」 Music Video.m4a': ('TWICE', 'Doughnut'),
+    'LISA - ROCKSTAR (Official Music Video) [hbcGx4MGUMg].opus': (
+      'LISA',
+      'ROCKSTAR',
+    ),
+    'TWICE - Bitter Sweet ⧸⧸ Sub Español [kE_XQL4u9Jg].opus': (
+      'TWICE',
+      'Bitter Sweet',
+    ),
+    'ITZY “BET ON ME” M⧸V  @ITZY [RmTq3cJqyCo].opus': ('ITZY', 'BET ON ME'),
+    'TWICE ＂SIGNAL＂ M⧸V [VQtonf1fv_s].opus': ('TWICE', 'SIGNAL'),
+    "NAYEON 'Something' Lyrics (나연 Something 가사) [Color Coded Han_Rom_Eng] ｜ ShadowByYoongi [IGPm9GLyiHw].opus":
+        ('NAYEON', 'Something'),
+    'TWICE - CACTUS (Live Stage) - Sub Español⧸Easy Lyrics⧸Hangul [hYIweSJOkbA].opus':
+        ('TWICE', 'CACTUS (Live Stage)'),
+    'JIHYO ＂Room＂ Official Lyric Video [Rzi9F0nfxMk].opus': ('JIHYO', 'Room'),
+    'CRUEL [HQXBAGVSOyY].opus': ('', 'CRUEL'),
     'ROSÉ - Gone MV.m4a': ('ROSÉ', 'Gone'),
     'videoplayback (5).m4a': ('', 'videoplayback (5)'),
     'Rag.m4a': ('', 'Rag'),

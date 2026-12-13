@@ -6,7 +6,7 @@ Reproductor Android para música local. Cada subcarpeta de la carpeta elegida es
 
     tool/extraer_audio.sh [ORIGEN] [DESTINO]
 
-Copia el audio de los videos sin recomprimir, de `~/Personal/Musica` a
+Copia el audio de los videos (MP4, WebM, MKV) sin recomprimir, de `~/Personal/Musica` a
 `~/Música/x314_music`. Después copia esa carpeta al teléfono (por ejemplo, a `Music/`).
 
 ## Compilar e instalar
