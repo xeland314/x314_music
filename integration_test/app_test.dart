@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -8,9 +9,11 @@ import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:audio_service/audio_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:x314_music/library.dart';
+import 'package:x314_music/lyrics.dart';
 import 'package:x314_music/main.dart';
 import 'package:x314_music/native.dart';
 import 'package:x314_music/player.dart';
+import 'package:x314_music/ui/theme.dart';
 
 /// WAV mono de 8 kHz en silencio.
 Uint8List silence(int seconds) {
@@ -185,6 +188,57 @@ void main() {
           player.current.value == rock.songs.last.path &&
           player.position > Duration.zero,
     );
+    await player.stop();
+  });
+
+  testWidgets('la letra sigue a la canción, salta y se ajusta', (tester) async {
+    final (library, player) = await open();
+    await library.pickFolder();
+    final rock = library.folders.firstWhere((p) => p.name == 'Rock');
+    final song = rock.songs.last;
+    await library.lyrics.save(
+      song.path,
+      const Lyrics(
+        original: '[00:00]primera\n[00:10]segunda\n[00:20]tercera',
+        translation: 'first\nsecond\nthird',
+      ),
+    );
+    addTearDown(() => library.lyrics.save(song.path, const Lyrics()));
+    await player.playList(rock, start: song);
+    await until(() => player.playing);
+    await tester.pumpWidget(MusicApp(library: library, player: player));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text(song.title).last);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Letra'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    Color? colorOf(String line) =>
+        tester.widget<Text>(find.text(line)).style?.color;
+    expect(colorOf('primera'), accent);
+    expect(find.text('second'), findsOneWidget);
+
+    await tester.tap(find.text('segunda'));
+    await until(() => player.position >= const Duration(seconds: 10));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(player.position.inSeconds, inInclusiveRange(10, 13));
+    expect(colorOf('segunda'), accent);
+
+    // Al ajustar, tocar una línea no salta: dice que es la que suena.
+    await tester.tap(find.byTooltip('Opciones de la letra'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Ajustar tiempos'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('tercera'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(player.position.inSeconds, lessThan(18));
+    expect(
+      library.lyrics[song.path].offset.inSeconds,
+      inInclusiveRange(-9, -3),
+    );
+    expect(colorOf('tercera'), accent);
     await player.stop();
   });
 }

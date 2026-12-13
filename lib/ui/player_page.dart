@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart' show LoopMode;
 import '../library.dart';
 import '../player.dart';
 import 'edit_dialog.dart';
+import 'lyrics_page.dart';
 import 'mini_player.dart';
 import 'playlist_page.dart';
 import 'theme.dart';
@@ -29,6 +30,17 @@ class PlayerPage extends StatelessWidget {
           title: Text(source),
           centerTitle: true,
           actions: [
+            if (song != null)
+              IconButton(
+                tooltip: 'Letra',
+                icon: const Icon(Icons.lyrics_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        LyricsPage(library: library, player: player),
+                  ),
+                ),
+              ),
             _SleepButton(player: player),
             if (song != null)
               IconButton(

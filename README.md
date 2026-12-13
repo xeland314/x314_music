@@ -12,6 +12,14 @@ Copia el audio de los videos (MP4, WebM, MKV) sin recomprimir, de `~/Personal/Mu
 También se puede hacer desde el teléfono, sin la PC: menú → **Importar videos**.
 Admite MP4 con audio AAC y WebM con Opus (este último, desde Android 10).
 
+## Letras
+
+Reproductor → **Letra**. Se buscan en [LRCLIB](https://lrclib.net/docs) (comunitaria, sin clave) o se
+pegan a mano, en texto simple o LRC. La traducción siempre se pega: LRCLIB no las ofrece. Si tiene
+las mismas líneas que la original, se ve debajo de cada una.
+
+Se guardan en el teléfono. Solo se usa internet al buscar, y a LRCLIB solo se envía el texto buscado.
+
 ## Compilar e instalar
 
     flutter build apk --release --split-per-abi

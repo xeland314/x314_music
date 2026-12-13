@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'lyrics.dart';
 import 'native.dart';
 import 'song.dart';
 
@@ -28,7 +29,8 @@ typedef ImportResult = ({
 
 /// Canciones de la carpeta elegida, favoritos y nombres editados.
 class Library extends ChangeNotifier {
-  Library(this._prefs, this._native) {
+  Library(this._prefs, this._native, {LyricsStore? lyrics})
+    : lyrics = lyrics ?? LyricsStore() {
     _edits = {
       for (final e in _readMap('edits').entries)
         e.key: SongNames(
@@ -42,6 +44,7 @@ class Library extends ChangeNotifier {
 
   final SharedPreferences _prefs;
   final Native _native;
+  final LyricsStore lyrics;
 
   late final Map<String, SongNames> _edits;
   late final Set<String> _favorites;
