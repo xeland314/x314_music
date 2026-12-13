@@ -42,7 +42,7 @@ class LrcLibException implements Exception {
 class LrcLib {
   LrcLib([http.Client? client]) : _client = client ?? http.Client();
 
-  static const _userAgent = 'LocalMusicPlayer/1.2.0';
+  static const _userAgent = 'LocalMusicPlayer/1.3.0';
   static const _timeout = Duration(seconds: 20);
 
   // Compartida: la espera que pide el servidor vale para toda la app.

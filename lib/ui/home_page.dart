@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../library.dart';
 import '../player.dart';
+import 'backup_flow.dart';
 import 'import_flow.dart';
 import 'mini_player.dart';
 import 'playlist_page.dart';
+import 'search_page.dart';
 import 'theme.dart';
 
 class HomePage extends StatelessWidget {
@@ -20,6 +22,16 @@ class HomePage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Tu música'),
         actions: [
+          if (!library.isEmpty)
+            IconButton(
+              tooltip: 'Buscar canción',
+              icon: const Icon(Icons.search),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SearchPage(library: library, player: player),
+                ),
+              ),
+            ),
           if (library.folderUri != null)
             PopupMenuButton<VoidCallback>(
               tooltip: 'Opciones',
@@ -37,6 +49,15 @@ class HomePage extends StatelessWidget {
                 PopupMenuItem(
                   value: library.pickFolder,
                   child: const Text('Cambiar carpeta'),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: () => saveBackup(context, library),
+                  child: const Text('Guardar copia de seguridad'),
+                ),
+                PopupMenuItem(
+                  value: () => restoreBackup(context, library),
+                  child: const Text('Restaurar copia'),
                 ),
               ],
             ),

@@ -39,6 +39,10 @@ class Song {
 class SongNames {
   const SongNames({required this.title, required this.artist});
 
+  SongNames.fromJson(Map<String, dynamic> json)
+    : title = json['title'] as String,
+      artist = json['artist'] as String;
+
   static final _extension = RegExp(r'\.[A-Za-z0-9]{2,4}$');
   static final _copyMark = RegExp(r'\[\d+\]\s*$');
   static final _noiseGroup = RegExp(
@@ -121,4 +125,23 @@ class SongNames {
 
   final String title;
   final String artist;
+
+  Map<String, dynamic> toJson() => {'title': title, 'artist': artist};
 }
+
+const _accents = {
+  'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'ã': 'a', 'å': 'a', //
+  'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e',
+  'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i',
+  'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o', 'õ': 'o',
+  'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u',
+  'ñ': 'n', 'ç': 'c',
+};
+final _accented = RegExp('[${_accents.keys.join()}]');
+final _combining = RegExp('[\u0300-\u036f]');
+
+/// Texto para comparar sin distinguir mayúsculas ni tildes.
+String foldText(String text) => text
+    .toLowerCase()
+    .replaceAll(_combining, '')
+    .replaceAllMapped(_accented, (m) => _accents[m[0]]!);

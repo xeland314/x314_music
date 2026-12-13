@@ -20,6 +20,12 @@ las mismas líneas que la original, se ve debajo de cada una.
 
 Se guardan en el teléfono. Solo se usa internet al buscar, y a LRCLIB solo se envía el texto buscado.
 
+## Copia de seguridad
+
+Menú → **Guardar copia de seguridad**: favoritos, nombres editados, letras y traducciones en un
+archivo JSON. **Restaurar copia** lo suma a lo que haya, también en otro teléfono con las mismas
+carpetas. La música no va en la copia.
+
 ## Compilar e instalar
 
     flutter build apk --release --split-per-abi

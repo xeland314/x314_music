@@ -7,6 +7,9 @@ import android.os.Looper
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
@@ -14,11 +17,11 @@ import java.util.concurrent.Executors
 object NativeBridge {
     private const val CHANNEL = "x314/native"
 
-    /** Lo registra la actividad visible; sin actividad no se puede elegir carpeta. */
-    var folderPicker: ((MethodChannel.Result) -> Unit)? = null
+    /** Copias más grandes que esto no son de la app: evita cargar un video entero. */
+    private const val MAX_TEXT_BYTES = 16 * 1024 * 1024
 
-    /** También de la actividad: elegir los videos que se van a importar. */
-    var videoPicker: ((MethodChannel.Result) -> Unit)? = null
+    /** Lo registra la actividad visible; sin ella no se puede abrir un selector. */
+    var picker: ((MethodCall, MethodChannel.Result) -> Unit)? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -64,11 +67,21 @@ object NativeBridge {
 
     private fun onCall(context: Context, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "pickFolder" -> folderPicker?.invoke(result)
+            "pickFolder", "pickVideos", "pickFile", "createFile" -> picker?.invoke(call, result)
                 ?: result.error("no_activity", "La app no está en pantalla", null)
 
-            "pickVideos" -> videoPicker?.invoke(result)
-                ?: result.error("no_activity", "La app no está en pantalla", null)
+            "writeText" -> inBackground(result, "No se pudo guardar el archivo") {
+                val uri = Uri.parse(call.argument<String>("uri")!!)
+                val text = call.argument<String>("text")!!
+                context.contentResolver.openOutputStream(uri, "wt")!!
+                    .use { it.write(text.toByteArray()) }
+                null
+            }
+
+            "readText" -> inBackground(result, "No se pudo leer el archivo") {
+                val uri = Uri.parse(call.arguments as String)
+                context.contentResolver.openInputStream(uri)!!.use { readText(it) }
+            }
 
             "canWrite" -> result.success(canWrite(context, call.arguments as? String))
 
@@ -98,6 +111,32 @@ object NativeBridge {
             }
 
             else -> result.notImplemented()
+        }
+    }
+
+    private fun readText(input: InputStream): String {
+        val bytes = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return bytes.toString("UTF-8")
+            bytes.write(buffer, 0, read)
+            if (bytes.size() > MAX_TEXT_BYTES) throw IOException("archivo demasiado grande")
+        }
+    }
+
+    private fun inBackground(result: MethodChannel.Result, failure: String, task: () -> Any?) {
+        io.execute {
+            val outcome = runCatching(task)
+            mainHandler.post {
+                outcome.fold(
+                    onSuccess = { result.success(it) },
+                    onFailure = {
+                        val detail = it.message?.let { m -> ": $m" }.orEmpty()
+                        result.error("io_failed", failure + detail, null)
+                    },
+                )
+            }
         }
     }
 

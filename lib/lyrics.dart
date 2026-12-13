@@ -120,14 +120,14 @@ class LyricsStore extends ChangeNotifier {
 
   Lyrics operator [](String path) => _all[path] ?? const Lyrics();
 
-  Future<void> save(String path, Lyrics lyrics) async {
+  Map<String, Lyrics> get all => Map.unmodifiable(_all);
+
+  Future<void> save(String path, Lyrics lyrics) => saveAll({path: lyrics});
+
+  /// Guarda [changes] y conserva las demás; una letra vacía quita la que haya.
+  Future<void> saveAll(Map<String, Lyrics> changes) async {
     await loaded;
-    final next = {..._all};
-    if (lyrics.isEmpty) {
-      next.remove(path);
-    } else {
-      next[path] = lyrics;
-    }
+    final next = {..._all, ...changes}..removeWhere((_, l) => l.isEmpty);
     // Se escribe aparte y se renombra: un corte no deja el archivo a medias.
     final file = _file!;
     File('${file.path}.tmp')

@@ -45,7 +45,7 @@ class PlaylistPage extends StatelessWidget {
                 itemCount: list.songs.length + 1,
                 itemBuilder: (context, i) => i == 0
                     ? _Header(list: list, player: player)
-                    : _SongTile(
+                    : SongTile(
                         song: list.songs[i - 1],
                         list: list,
                         library: library,
@@ -104,23 +104,30 @@ class _Header extends StatelessWidget {
   );
 }
 
-class _SongTile extends StatelessWidget {
-  const _SongTile({
+class SongTile extends StatelessWidget {
+  const SongTile({
+    super.key,
     required this.song,
     required this.list,
     required this.library,
     required this.player,
+    this.showFolder = false,
   });
 
   final Song song;
+
+  /// Lo que suena al tocarla, empezando por ella.
   final Playlist list;
   final Library library;
   final MusicPlayer player;
+  final bool showFolder;
 
   @override
   Widget build(BuildContext context) {
     final favorite = library.isFavorite(song.path);
-    final subtitle = song.artist.isNotEmpty
+    final subtitle = showFolder
+        ? [song.artist, song.folder].where((t) => t.isNotEmpty).join(' · ')
+        : song.artist.isNotEmpty
         ? song.artist
         : list.kind == PlaylistKind.folder
         ? null

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup.dart';
 import 'lyrics.dart';
 import 'native.dart';
 import 'song.dart';
@@ -33,10 +34,7 @@ class Library extends ChangeNotifier {
     : lyrics = lyrics ?? LyricsStore() {
     _edits = {
       for (final e in _readMap('edits').entries)
-        e.key: SongNames(
-          title: (e.value as Map)['title'] as String,
-          artist: (e.value as Map)['artist'] as String,
-        ),
+        e.key: SongNames.fromJson(e.value as Map<String, dynamic>),
     };
     _favorites = (_prefs.getStringList('favorites') ?? const []).toSet();
     _setFiles(_readMap('files').cast<String, String>());
@@ -84,6 +82,23 @@ class Library extends ChangeNotifier {
           n.isEmpty ? 'Sin carpeta' : n,
           groups[n]!,
         ),
+    ];
+  }
+
+  /// La playlist de la carpeta de [song].
+  Playlist folderOf(Song song) =>
+      folders.firstWhere((p) => p.songs.first.folder == song.folder);
+
+  /// Canciones que contienen todas las palabras de [query].
+  List<Song> search(String query) {
+    final words = foldText(query).split(RegExp(r'\s+'))
+      ..removeWhere((w) => w.isEmpty);
+    if (words.isEmpty) return const [];
+    return [
+      for (final s in _songs.values)
+        if (foldText('${s.title} ${s.artist} ${s.path}') case final text
+            when words.every(text.contains))
+          s,
     ];
   }
 
@@ -166,7 +181,7 @@ class Library extends ChangeNotifier {
   Future<void> toggleFavorite(String path) async {
     if (!_favorites.remove(path)) _favorites.add(path);
     notifyListeners();
-    await _prefs.setStringList('favorites', _favorites.toList());
+    await _saveFavorites();
   }
 
   /// Guarda el nombre editado, o recupera el del archivo si [names] es null.
@@ -178,14 +193,49 @@ class Library extends ChangeNotifier {
     }
     _setFiles(_files);
     notifyListeners();
-    await _prefs.setString(
-      'edits',
-      jsonEncode({
-        for (final e in _edits.entries)
-          e.key: {'title': e.value.title, 'artist': e.value.artist},
-      }),
+    await _saveEdits();
+  }
+
+  Future<Backup> backup() async {
+    await lyrics.loaded;
+    return Backup(
+      favorites: {..._favorites},
+      edits: {..._edits},
+      lyrics: lyrics.all,
     );
   }
+
+  /// Guarda [backup] donde elija el usuario; false si cancela.
+  Future<bool> exportBackup(Backup backup) async {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final uri = await _native.createFile('x314_music-copia-$today.json');
+    if (uri == null) return false;
+    await _native.writeText(uri, backup.encode());
+    return true;
+  }
+
+  /// La copia que elija el usuario; null si cancela. Lanza [FormatException]
+  /// si el archivo no es una copia.
+  Future<Backup?> pickBackup() async {
+    final uri = await _native.pickFile();
+    return uri == null ? null : Backup.decode(await _native.readText(uri));
+  }
+
+  /// Suma [backup] a lo que ya hay; si algo choca, gana la copia.
+  Future<void> restore(Backup backup) async {
+    await lyrics.saveAll(backup.lyrics);
+    _favorites.addAll(backup.favorites);
+    _edits.addAll(backup.edits);
+    _setFiles(_files);
+    notifyListeners();
+    await _saveFavorites();
+    await _saveEdits();
+  }
+
+  Future<void> _saveFavorites() =>
+      _prefs.setStringList('favorites', _favorites.toList());
+
+  Future<void> _saveEdits() => _prefs.setString('edits', jsonEncode(_edits));
 
   Map<String, dynamic> _readMap(String key) {
     final raw = _prefs.getString(key);

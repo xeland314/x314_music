@@ -50,6 +50,19 @@ class Native {
     'folder': folder,
   });
 
+  /// Pide dónde guardar un archivo nuevo; null si cancela.
+  Future<String?> createFile(String name) =>
+      _channel.invokeMethod<String>('createFile', name);
+
+  /// Pide un archivo existente; null si cancela.
+  Future<String?> pickFile() => _channel.invokeMethod<String>('pickFile');
+
+  Future<void> writeText(String uri, String text) =>
+      _channel.invokeMethod<void>('writeText', {'uri': uri, 'text': text});
+
+  Future<String> readText(String uri) async =>
+      (await _channel.invokeMethod<String>('readText', uri))!;
+
   Future<void> updateWidget({
     String? title,
     String? subtitle,

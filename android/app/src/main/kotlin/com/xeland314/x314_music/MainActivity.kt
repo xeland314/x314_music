@@ -7,19 +7,39 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/** Comparte el engine de audio_service y resuelve los selectores de carpeta y videos. */
+/** Comparte el engine de audio_service y resuelve los selectores de carpetas y archivos. */
 class MainActivity : AudioServiceActivity() {
     private var pendingPick: MethodChannel.Result? = null
-    private val folderPicker: (MethodChannel.Result) -> Unit = ::pickFolder
-    private val videoPicker: (MethodChannel.Result) -> Unit = ::pickVideos
+    private val picker: (MethodCall, MethodChannel.Result) -> Unit = ::onPick
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         NativeBridge.attach(this, flutterEngine)
-        NativeBridge.folderPicker = folderPicker
-        NativeBridge.videoPicker = videoPicker
+        NativeBridge.picker = picker
+    }
+
+    private fun onPick(call: MethodCall, result: MethodChannel.Result) = when (call.method) {
+        "pickFolder" -> pickFolder(result)
+        "pickVideos" -> pickVideos(result)
+        "createFile" -> pick(
+            Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json")
+                .putExtra(Intent.EXTRA_TITLE, call.arguments as String),
+            REQUEST_FILE,
+            result,
+        )
+        // Sin filtrar por JSON: muchos gestores de archivos no reconocen ese tipo.
+        else -> pick(
+            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*"),
+            REQUEST_FILE,
+            result,
+        )
     }
 
     private fun pickFolder(result: MethodChannel.Result) = pick(
@@ -56,7 +76,7 @@ class MainActivity : AudioServiceActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode != REQUEST_FOLDER && requestCode != REQUEST_VIDEOS) {
+        if (requestCode !in REQUEST_FOLDER..REQUEST_FILE) {
             @Suppress("DEPRECATION")
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -73,6 +93,8 @@ class MainActivity : AudioServiceActivity() {
                 listOfNotNull(data.data)
             }
             result.success(uris.map { mapOf("uri" to it.toString(), "name" to nameOf(it)) })
+        } else if (requestCode == REQUEST_FILE) {
+            result.success(data.data?.toString())
         } else {
             keepFolder(data.data, result)
         }
@@ -98,8 +120,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onDestroy() {
         // Una actividad nueva puede haberse registrado antes de destruirse esta.
-        if (NativeBridge.folderPicker === folderPicker) NativeBridge.folderPicker = null
-        if (NativeBridge.videoPicker === videoPicker) NativeBridge.videoPicker = null
+        if (NativeBridge.picker === picker) NativeBridge.picker = null
         pendingPick?.success(null)
         pendingPick = null
         super.onDestroy()
@@ -108,6 +129,7 @@ class MainActivity : AudioServiceActivity() {
     private companion object {
         const val REQUEST_FOLDER = 3141
         const val REQUEST_VIDEOS = 3142
+        const val REQUEST_FILE = 3143
         const val FOLDER_ACCESS =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
