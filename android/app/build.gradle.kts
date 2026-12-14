@@ -44,6 +44,12 @@ kotlin {
     }
 }
 
+dependencies {
+    // La clase base de AudioService. Ya va en la app con audio_service, pero el plugin
+    // no la expone; mantener la misma versión que él.
+    compileOnly("androidx.media:media:1.7.0")
+}
+
 flutter {
     source = "../.."
 }

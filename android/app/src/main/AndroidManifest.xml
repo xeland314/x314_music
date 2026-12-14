@@ -9,7 +9,10 @@
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:appComponentFactory=".ComponentFactory"
+        tools:replace="android:appComponentFactory"
+        tools:targetApi="28">
         <activity
             android:name=".MainActivity"
             android:exported="true"
