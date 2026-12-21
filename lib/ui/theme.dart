@@ -87,6 +87,23 @@ class _VinylPainter extends CustomPainter {
   bool shouldRepaint(_VinylPainter old) => old.color != color;
 }
 
+/// Evita que el contenido se estire de lado a lado en una ventana ancha.
+class Narrow extends StatelessWidget {
+  const Narrow({super.key, this.maxWidth = 900, required this.child});
+
+  final double maxWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: child,
+    ),
+  );
+}
+
 String formatDuration(Duration d) {
   final seconds = (d.inSeconds % 60).toString().padLeft(2, '0');
   if (d.inHours == 0) return '${d.inMinutes}:$seconds';

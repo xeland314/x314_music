@@ -8,6 +8,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:audio_service/audio_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:x314_music/desktop/mpv_audio.dart';
 import 'package:x314_music/library.dart';
 import 'package:x314_music/lyrics.dart';
 import 'package:x314_music/main.dart';
@@ -47,6 +48,7 @@ Uint8List silence(int seconds) {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isLinux || Platform.isWindows) MpvAudio.register();
   const channel = MethodChannel('x314/native');
   late Directory dir;
   late Map<String, int> files;
@@ -144,6 +146,48 @@ void main() {
     await player.play();
     await Future<void>.delayed(const Duration(seconds: 4));
     expect(player.playing, isTrue);
+    await player.stop();
+  });
+
+  testWidgets('aleatorio: suena la canción que se muestra', (_) async {
+    // La duración delata qué archivo está abierto de verdad.
+    files = {for (var i = 1; i <= 8; i++) 'Mezcla/Pista   $i.wav': i + 10};
+    for (final f in files.entries) {
+      final file = File('${dir.path}/${f.key}');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(silence(f.value));
+    }
+    final (library, player) = await open();
+    await library.pickFolder();
+    final mix = library.folders.single;
+    await player.playList(mix, shuffle: true);
+    final heard = <String>{};
+    for (var i = 0; i < mix.songs.length; i++) {
+      await until(
+        () =>
+            player.playing &&
+            player.position > Duration.zero &&
+            !heard.contains(player.current.value) &&
+            player.duration?.inSeconds == files[player.current.value],
+      );
+      heard.add(player.current.value!);
+      if (i < mix.songs.length - 1) await player.skipToNext();
+    }
+    expect(heard, files.keys.toSet());
+
+    // Varios saltos seguidos, sin esperar a que abra cada canción.
+    await player.setShuffleMode(AudioServiceShuffleMode.none);
+    await player.playList(mix, start: mix.songs.first);
+    await until(() => player.position > Duration.zero);
+    for (var i = 0; i < 4; i++) {
+      await player.skipToNext();
+    }
+    await until(
+      () =>
+          player.current.value == mix.songs[4].path &&
+          player.position > Duration.zero &&
+          player.duration?.inSeconds == files[mix.songs[4].path],
+    );
     await player.stop();
   });
 

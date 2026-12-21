@@ -1,6 +1,6 @@
 # x314 music
 
-Reproductor Android para música local. Cada subcarpeta de la carpeta elegida es una playlist.
+Reproductor para música local, en Android, Linux y Windows. Cada subcarpeta de la carpeta elegida es una playlist.
 
 ## Pasar la música al teléfono
 
@@ -11,6 +11,7 @@ Copia el audio de los videos (MP4, WebM, MKV) sin recomprimir, de `~/Personal/Mu
 
 También se puede hacer desde el teléfono, sin la PC: menú → **Importar videos**.
 Admite MP4 con audio AAC y WebM con Opus (este último, desde Android 10).
+En Linux y Windows usa [FFmpeg](https://ffmpeg.org), que debe estar instalado.
 
 ## Letras
 
@@ -18,15 +19,31 @@ Reproductor → **Letra**. Se buscan en [LRCLIB](https://lrclib.net/docs) (comun
 pegan a mano, en texto simple o LRC. La traducción siempre se pega: LRCLIB no las ofrece. Si tiene
 las mismas líneas que la original, se ve debajo de cada una.
 
-Se guardan en el teléfono. Solo se usa internet al buscar, y a LRCLIB solo se envía el texto buscado.
+Se guardan en el dispositivo. Solo se usa internet al buscar, y a LRCLIB solo se envía el texto buscado.
 
 ## Copia de seguridad
 
 Menú → **Guardar copia de seguridad**: favoritos, nombres editados, letras y traducciones en un
-archivo JSON. **Restaurar copia** lo suma a lo que haya, también en otro teléfono con las mismas
+archivo JSON. **Restaurar copia** lo suma a lo que haya, también en otro teléfono o PC con las mismas
 carpetas. La música no va en la copia.
 
-## Compilar e instalar
+## Escritorio
+
+La misma app: elige la carpeta y cada subcarpeta es una playlist. Se maneja también con las teclas
+multimedia y los controles del sistema, y con el teclado: **espacio** (pausa), **Ctrl + ←/→**
+(anterior y siguiente) y **Esc** (volver). Cerrar la ventana detiene la música.
+
+**Linux** (Debian, Ubuntu y derivadas). Necesita `libmpv2`, que `apt` instala solo:
+
+    tool/empaquetar_linux.sh
+    sudo apt install ./build/x314-music_*.deb
+
+**Windows** (10 o superior, 64 bits). Se compila en Windows con Visual Studio (C++), o en GitHub:
+Actions → **Escritorio** → *Run workflow*. No tiene instalador: extrae el ZIP y abre `x314_music.exe`.
+
+    flutter build windows --release
+
+## Compilar e instalar en Android
 
     flutter build apk --release --split-per-abi
     adb install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -34,7 +51,8 @@ carpetas. La música no va en la copia.
 ## Pruebas
 
     flutter test                                  # sin teléfono
-    flutter test integration_test -d <dispositivo> # con audio real
+    flutter test integration_test -d <dispositivo> # con audio real; -d linux necesita libmpv2
 
 La prueba de integración borra los datos de la app en ese dispositivo
-(carpeta elegida, favoritos y nombres editados): usa un emulador.
+(carpeta elegida, favoritos y nombres editados): usa un emulador. En Linux, apunta
+`XDG_DATA_HOME` a una carpeta temporal.

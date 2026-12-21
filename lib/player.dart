@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -80,6 +81,13 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
     Timer.periodic(_saveEvery, (_) {
       if (_player.playing) unawaited(_save());
     });
+    if (Platform.isLinux) {
+      // Los controles de Linux leen la última posición publicada, sin sumarle
+      // el tiempo transcurrido como hace Android.
+      Timer.periodic(const Duration(seconds: 1), (_) {
+        if (_player.playing) _publishState();
+      });
+    }
     await _native.listenWidget(_onWidgetAction);
   }
 
@@ -134,6 +142,9 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
     await _player.stop();
     await super.stop();
   }
+
+  /// Guarda la cola y la posición; para cuando se cierra la ventana.
+  Future<void> saveSession() => _save();
 
   @override
   Future<void> onTaskRemoved() async {

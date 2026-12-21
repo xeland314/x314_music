@@ -6,7 +6,7 @@ import 'lyrics.dart';
 import 'song.dart';
 
 /// Lo que el usuario hizo a mano y no está en los archivos de música. Todo va
-/// por ruta relativa, así que vale para otro teléfono con las mismas carpetas.
+/// por ruta relativa, así que vale para otro dispositivo con las mismas carpetas.
 @immutable
 class Backup {
   const Backup({

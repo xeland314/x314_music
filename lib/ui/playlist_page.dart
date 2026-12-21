@@ -41,16 +41,18 @@ class PlaylistPage extends StatelessWidget {
                   ),
                 ),
               )
-            : ListView.builder(
-                itemCount: list.songs.length + 1,
-                itemBuilder: (context, i) => i == 0
-                    ? _Header(list: list, player: player)
-                    : SongTile(
-                        song: list.songs[i - 1],
-                        list: list,
-                        library: library,
-                        player: player,
-                      ),
+            : Narrow(
+                child: ListView.builder(
+                  itemCount: list.songs.length + 1,
+                  itemBuilder: (context, i) => i == 0
+                      ? _Header(list: list, player: player)
+                      : SongTile(
+                          song: list.songs[i - 1],
+                          list: list,
+                          library: library,
+                          player: player,
+                        ),
+                ),
               ),
         bottomNavigationBar: MiniPlayer(library: library, player: player),
       );

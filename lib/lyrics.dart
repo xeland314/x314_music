@@ -108,7 +108,7 @@ List<String>? pairTranslation(
   ];
 }
 
-/// Letras guardadas en el teléfono, por ruta de canción. Van en un archivo
+/// Letras guardadas en el dispositivo, por ruta de canción. Van en un archivo
 /// aparte: en SharedPreferences se reescribirían con cada guardado de sesión.
 class LyricsStore extends ChangeNotifier {
   LyricsStore([this._file]);

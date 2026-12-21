@@ -309,29 +309,32 @@ class _LyricsViewState extends State<_LyricsView> {
           child: SingleChildScrollView(
             key: ValueKey(_showTranslation),
             padding: const EdgeInsets.fromLTRB(12, 16, 12, 160),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _showTranslation
-                  ? [
-                      for (final line in widget.translation)
-                        _Line(text: line.text),
-                    ]
-                  : [
-                      for (final (i, line) in widget.lines.indexed)
-                        _Line(
-                          key: _keys[i],
-                          text: line.text,
-                          translation: _paired?[i] ?? '',
-                          state: line.time == null
-                              ? _LineState.plain
-                              : i == _active
-                              ? _LineState.active
-                              : _LineState.waiting,
-                          onTap: line.time == null
-                              ? null
-                              : () => _tap(line.time!),
-                        ),
-                    ],
+            child: Narrow(
+              maxWidth: 720,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _showTranslation
+                    ? [
+                        for (final line in widget.translation)
+                          _Line(text: line.text),
+                      ]
+                    : [
+                        for (final (i, line) in widget.lines.indexed)
+                          _Line(
+                            key: _keys[i],
+                            text: line.text,
+                            translation: _paired?[i] ?? '',
+                            state: line.time == null
+                                ? _LineState.plain
+                                : i == _active
+                                ? _LineState.active
+                                : _LineState.waiting,
+                            onTap: line.time == null
+                                ? null
+                                : () => _tap(line.time!),
+                          ),
+                      ],
+              ),
             ),
           ),
         ),

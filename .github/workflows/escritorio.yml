@@ -1,0 +1,54 @@
+# Compila la app de escritorio. Los paquetes quedan como "artifacts" de la
+# ejecución. A mano desde la pestaña Actions, o al subir la rama escritorio o una etiqueta v*.
+name: Escritorio
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [escritorio]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.47.7
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: Comprobar que el paquete está completo
+        shell: bash
+        run: |
+          cd build/windows/x64/runner/Release
+          ls -l
+          test -f x314_music.exe && test -f libmpv-2.dll && test -f msvcp140.dll && test -f vcruntime140.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x314-music-windows-x64
+          path: build/windows/x64/runner/Release
+
+  linux:
+    # La más antigua disponible, para que el paquete valga en más sistemas.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev ffmpeg
+      - run: flutter test
+      - run: tool/empaquetar_linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x314-music-linux-x64
+          path: build/*.deb

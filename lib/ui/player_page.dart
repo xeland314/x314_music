@@ -55,69 +55,72 @@ class PlayerPage extends StatelessWidget {
                 child: Text('Esta canción ya no está en la carpeta.'),
               )
             : SafeArea(
-                child: LayoutBuilder(
-                  builder: (context, box) => SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: box.maxHeight,
-                        minWidth: box.maxWidth,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 28,
-                          vertical: 16,
+                child: Narrow(
+                  maxWidth: 560,
+                  child: LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: box.maxHeight,
+                          minWidth: box.maxWidth,
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            Cover(
-                              name: source,
-                              size: max(
-                                120,
-                                min(box.maxWidth - 56, box.maxHeight * .45),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 28,
+                            vertical: 16,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              Cover(
+                                name: source,
+                                size: max(
+                                  120,
+                                  min(box.maxWidth - 56, box.maxHeight * .45),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 24),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        song.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .headlineSmall,
-                                      ),
-                                      if (song.artist.isNotEmpty)
+                              const SizedBox(height: 24),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
                                         Text(
-                                          song.artist,
-                                          maxLines: 1,
+                                          song.title,
+                                          maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: muted,
-                                            fontSize: 16,
-                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .headlineSmall,
                                         ),
-                                    ],
+                                        if (song.artist.isNotEmpty)
+                                          Text(
+                                            song.artist,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: muted,
+                                              fontSize: 16,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                FavoriteButton(
-                                  favorite: library.isFavorite(song.path),
-                                  onPressed: () =>
-                                      library.toggleFavorite(song.path),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            _SeekBar(player: player),
-                            const SizedBox(height: 8),
-                            _Controls(player: player),
-                          ],
+                                  FavoriteButton(
+                                    favorite: library.isFavorite(song.path),
+                                    onPressed: () =>
+                                        library.toggleFavorite(song.path),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              _SeekBar(player: player),
+                              const SizedBox(height: 8),
+                              _Controls(player: player),
+                            ],
+                          ),
                         ),
                       ),
                     ),

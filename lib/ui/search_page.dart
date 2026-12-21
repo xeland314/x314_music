@@ -63,16 +63,18 @@ class _SearchPageState extends State<SearchPage> {
                   style: TextStyle(color: muted),
                 ),
               )
-            : ListView.builder(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                itemCount: found.length,
-                itemBuilder: (_, i) => SongTile(
-                  song: found[i],
-                  list: widget.library.folderOf(found[i]),
-                  library: widget.library,
-                  player: widget.player,
-                  showFolder: true,
+            : Narrow(
+                child: ListView.builder(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  itemCount: found.length,
+                  itemBuilder: (_, i) => SongTile(
+                    song: found[i],
+                    list: widget.library.folderOf(found[i]),
+                    library: widget.library,
+                    player: widget.player,
+                    showFolder: true,
+                  ),
                 ),
               ),
         bottomNavigationBar: MiniPlayer(

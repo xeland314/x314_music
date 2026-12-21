@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=x314 music
+GenericName=Reproductor de música
+Comment=Música local con una playlist por carpeta
+Exec=/opt/x314_music/x314_music
+Icon=com.xeland314.x314_music
+Categories=AudioVideo;Audio;Player;
+Keywords=música;audio;reproductor;playlist;letras;
+StartupWMClass=com.xeland314.x314_music
+Terminal=false
