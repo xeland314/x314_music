@@ -1,11 +1,10 @@
 # Compila la app de escritorio. Los paquetes quedan como "artifacts" de la
-# ejecución. A mano desde la pestaña Actions, o al subir la rama escritorio o una etiqueta v*.
+# ejecución. A mano desde la pestaña Actions, o al subir una etiqueta v*.
 name: Escritorio
 
 on:
   workflow_dispatch:
   push:
-    branches: [escritorio]
     tags: ['v*']
 
 permissions:
