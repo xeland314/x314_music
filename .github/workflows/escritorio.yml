@@ -25,6 +25,9 @@ jobs:
       - run: choco install ffmpeg -y --no-progress
       - run: flutter test
       - run: flutter build windows --release
+      - name: Detalle del fallo
+        if: failure()
+        run: cmake -DBUILD_TYPE=Release -P build/windows/x64/cmake_install.cmake
       - name: Comprobar que el paquete está completo
         shell: bash
         run: |
