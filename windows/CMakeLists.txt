@@ -57,6 +57,11 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# audio_service_win 0.1.0 usa, a través de C++/WinRT, una cabecera obsoleta que
+# Visual Studio 2026 trata como error. Quitar cuando el plugin pase a C++20.
+target_compile_definitions(audio_service_win_plugin PRIVATE
+  _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

@@ -22,6 +22,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: choco install ffmpeg -y --no-progress
       - run: flutter test
       - run: flutter build windows --release
       - name: Comprobar que el paquete está completo
@@ -30,6 +31,25 @@ jobs:
           cd build/windows/x64/runner/Release
           ls -l
           test -f x314_music.exe && test -f libmpv-2.dll && test -f msvcp140.dll && test -f vcruntime140.dll
+      - name: Comprobar que la app abre
+        shell: pwsh
+        run: |
+          $app = Start-Process build/windows/x64/runner/Release/x314_music.exe -PassThru
+          Start-Sleep 10
+          $app.Refresh()
+          if ($app.HasExited) { throw "Se cerró con código $($app.ExitCode)" }
+          "Ventana: '$($app.MainWindowTitle)'"
+          if ($app.MainWindowTitle -ne 'x314 music') { throw 'No abrió la ventana' }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $image.Save("$pwd/captura.png")
+          Stop-Process $app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captura-windows
+          path: captura.png
       - uses: actions/upload-artifact@v4
         with:
           name: x314-music-windows-x64
