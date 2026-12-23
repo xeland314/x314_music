@@ -191,6 +191,59 @@ void main() {
     await player.stop();
   });
 
+  testWidgets('la lista en curso se ve en su orden y permite saltar', (
+    tester,
+  ) async {
+    files = {for (var i = 1; i <= 30; i++) 'Mezcla/Pista   $i.wav': 30};
+    for (final f in files.entries) {
+      final file = File('${dir.path}/${f.key}');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(silence(f.value));
+    }
+    final (library, player) = await open();
+    await library.pickFolder();
+    final songs = library.folders.single.songs;
+    await player.playList(
+      library.folders.single,
+      start: songs[20],
+      shuffle: false,
+    );
+    await until(() => player.playing && player.position > Duration.zero);
+    expect(player.queuePaths, [for (final s in songs) s.path]);
+
+    await tester.pumpWidget(MusicApp(library: library, player: player));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text(songs[20].title).last);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.ensureVisible(find.text('Lista · 21 de 30'));
+    await tester.pump();
+    await tester.tap(find.text('Lista · 21 de 30'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    // Se abre en la canción en curso, y tocar otra salta a ella.
+    ListTile row(int i) =>
+        tester.widget<ListTile>(find.byKey(ValueKey(songs[i].path)));
+    expect(row(20).selected, isTrue);
+    await tester.tap(find.byKey(ValueKey(songs[21].path)));
+    await until(() => player.current.value == songs[21].path);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(row(21).selected, isTrue);
+
+    // Al barajar, la cola empieza por la que suena y no pierde ninguna.
+    await player.setShuffleMode(AudioServiceShuffleMode.all);
+    final shuffled = player.queuePaths;
+    expect(shuffled.first, songs[21].path);
+    expect(shuffled.toSet(), files.keys.toSet());
+    await player.playQueued(shuffled[5]);
+    await until(() => player.current.value == shuffled[5]);
+    await player.skipToNext();
+    await until(() => player.current.value == shuffled[6]);
+    expect(player.queuePaths, shuffled);
+    await player.stop();
+  });
+
   testWidgets('recuerda cola, canción, posición y modos', (_) async {
     final (library, player) = await open();
     await library.pickFolder();

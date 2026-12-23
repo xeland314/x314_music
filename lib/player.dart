@@ -48,6 +48,14 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
   bool get shuffling => _player.shuffleModeEnabled;
   LoopMode get loop => _player.loopMode;
 
+  /// Rutas de la cola, en el orden en que suenan (barajadas, si es aleatorio).
+  List<String> get queuePaths => [
+    for (final i in _player.effectiveIndices)
+      if (i < _paths.length) _paths[i],
+  ];
+  Stream<List<String>> get queueStream =>
+      _player.sequenceStateStream.map((_) => queuePaths);
+
   Future<void> init() async {
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
@@ -104,6 +112,16 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
         : 0;
     source.value = playlist.name;
     await _load(songs, index < 0 ? 0 : index, Duration.zero);
+    await play();
+  }
+
+  /// Salta a una canción de la cola sin alterar el orden.
+  Future<void> playQueued(String path) async {
+    final index = _paths.indexOf(path);
+    if (index < 0) return;
+    if (path != current.value) {
+      await _player.seek(Duration.zero, index: index);
+    }
     await play();
   }
 

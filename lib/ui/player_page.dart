@@ -10,6 +10,7 @@ import 'edit_dialog.dart';
 import 'lyrics_page.dart';
 import 'mini_player.dart';
 import 'playlist_page.dart';
+import 'queue_sheet.dart';
 import 'theme.dart';
 
 class PlayerPage extends StatelessWidget {
@@ -119,6 +120,8 @@ class PlayerPage extends StatelessWidget {
                               _SeekBar(player: player),
                               const SizedBox(height: 8),
                               _Controls(player: player),
+                              const SizedBox(height: 8),
+                              QueueButton(library: library, player: player),
                             ],
                           ),
                         ),
