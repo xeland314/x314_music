@@ -72,7 +72,7 @@ class _MpvPlayer extends AudioPlayerPlatform {
   final _events = StreamController<PlaybackEventMessage>.broadcast();
   late final List<StreamSubscription<Object?>> _subscriptions;
 
-  List<String> _files = const [];
+  List<String> _files = [];
   List<int> _order = const [];
   int _index = 0;
   bool _playing = false;
@@ -385,6 +385,39 @@ class _MpvPlayer extends AudioPlayerPlatform {
   ) async {
     _setOrder(request.audioSourceMessage);
     return SetShuffleOrderResponse();
+  }
+
+  @override
+  Future<ConcatenatingMoveResponse> concatenatingMove(
+    ConcatenatingMoveRequest request,
+  ) async {
+    final from = request.currentIndex;
+    final to = request.newIndex;
+    _files.insert(to, _files.removeAt(from));
+    _order = [...request.shuffleOrder];
+    if (_index == from) {
+      _index = to;
+    } else if (from < _index && to >= _index) {
+      _index--;
+    } else if (from > _index && to <= _index) {
+      _index++;
+    }
+    _emit(_state);
+    return ConcatenatingMoveResponse();
+  }
+
+  /// La app nunca quita la canción abierta: solo hay que recolocar el índice.
+  @override
+  Future<ConcatenatingRemoveRangeResponse> concatenatingRemoveRange(
+    ConcatenatingRemoveRangeRequest request,
+  ) async {
+    _files.removeRange(request.startIndex, request.endIndex);
+    _order = [...request.shuffleOrder];
+    if (_index >= request.endIndex) {
+      _index -= request.endIndex - request.startIndex;
+    }
+    _emit(_state);
+    return ConcatenatingRemoveRangeResponse();
   }
 
   Future<void> close() async {

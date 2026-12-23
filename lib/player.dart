@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'library.dart';
 import 'native.dart';
+import 'play_order.dart';
 import 'song.dart';
 
 /// Reproductor: lo manejan por igual la app, la notificación, los auriculares
@@ -24,7 +25,8 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
   final Native _native;
   final _player = AudioPlayer(maxSkipsOnError: 3);
 
-  List<String> _paths = const [];
+  List<String> _paths = [];
+  var _order = PlayOrder();
   bool _loading = false;
   Timer? _sleepTimer;
 
@@ -49,12 +51,26 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
   LoopMode get loop => _player.loopMode;
 
   /// Rutas de la cola, en el orden en que suenan (barajadas, si es aleatorio).
-  List<String> get queuePaths => [
-    for (final i in _player.effectiveIndices)
-      if (i < _paths.length) _paths[i],
-  ];
+  List<String> get queuePaths => _queueOf(_player.sequenceState);
   Stream<List<String>> get queueStream =>
-      _player.sequenceStateStream.map((_) => queuePaths);
+      _player.sequenceStateStream.map(_queueOf);
+
+  List<String> _queueOf(SequenceState state) => state.shuffleModeEnabled
+      ? [
+          for (final i in state.shuffleIndices)
+            if (i < _paths.length) _paths[i],
+        ]
+      : [..._paths];
+
+  /// La que sonará al acabar la actual; null si no hay o si esta se repite.
+  String? get nextPath {
+    if (loop == LoopMode.one) return null;
+    final queue = queuePaths;
+    final at = queue.indexOf(current.value ?? '');
+    if (at < 0 || queue.length < 2) return null;
+    if (at + 1 < queue.length) return queue[at + 1];
+    return loop == LoopMode.all ? queue.first : null;
+  }
 
   Future<void> init() async {
     final session = await AudioSession.instance;
@@ -125,6 +141,50 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
     await play();
   }
 
+  /// Lleva una canción de la cola al puesto [to]. La playlist no cambia.
+  Future<void> moveQueued(String path, int to) async {
+    final from = _paths.indexOf(path);
+    if (_loading || from < 0) return;
+    if (_player.shuffleModeEnabled) {
+      await _setOrder(
+        [..._player.shuffleIndices]
+          ..remove(from)
+          ..insert(to, from),
+      );
+    } else {
+      _paths.insert(to, _paths.removeAt(from));
+      await _player.moveAudioSource(from, to);
+    }
+    await _save();
+  }
+
+  /// Quita una canción de la cola, salvo la que suena. No borra el archivo ni
+  /// cambia la playlist.
+  Future<void> removeQueued(String path) async {
+    final index = _paths.indexOf(path);
+    if (_loading || index < 0 || path == current.value) return;
+    _paths.removeAt(index);
+    await _player.removeAudioSourceAt(index);
+    await _save();
+  }
+
+  /// Orden al azar que empieza por la canción [first].
+  List<int> _shuffled(int first) => [
+    first,
+    ...[
+      for (var i = 0; i < _paths.length; i++)
+        if (i != first) i,
+    ]..shuffle(),
+  ];
+
+  /// Fija el orden aleatorio. AudioPlayer.shuffle() no sirve: en Android, el
+  /// orden nuevo no llega al reproductor y sonaría otra canción que la que se
+  /// muestra. Mover una canción a su mismo sitio sí lo envía.
+  Future<void> _setOrder(List<int> order) async {
+    _order.next = order;
+    await _player.moveAudioSource(0, 0);
+  }
+
   Future<void> toggle() => _player.playing ? pause() : play();
 
   @override
@@ -173,7 +233,9 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
     final enabled = shuffleMode != AudioServiceShuffleMode.none;
-    if (enabled) await _player.shuffle();
+    if (enabled && _paths.isNotEmpty) {
+      await _setOrder(_shuffled(_player.currentIndex ?? 0));
+    }
     await _player.setShuffleModeEnabled(enabled);
     await _save();
   }
@@ -206,16 +268,28 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
     _ => toggle(),
   };
 
-  Future<void> _load(List<Song> songs, int index, Duration position) async {
+  /// [queue] es el orden aleatorio guardado; sin él, se baraja de nuevo.
+  Future<void> _load(
+    List<Song> songs,
+    int index,
+    Duration position, {
+    List<String> queue = const [],
+  }) async {
     _loading = true;
     try {
       _paths = [for (final s in songs) s.path];
+      final order = {
+        for (final path in queue)
+          if (_paths.indexOf(path) case final i when i >= 0) i,
+      };
+      _order = PlayOrder()
+        ..next = order.length == _paths.length ? [...order] : _shuffled(index);
       await _player.setAudioSources(
         [for (final s in songs) AudioSource.uri(Uri.parse(s.uri))],
         initialIndex: index,
         initialPosition: position,
+        shuffleOrder: _order,
       );
-      if (_player.shuffleModeEnabled) await _player.shuffle();
     } on PlayerException catch (e) {
       debugPrint('No se pudo abrir la canción: $e');
     } on PlayerInterruptedException {
@@ -306,6 +380,7 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
       'session',
       jsonEncode({
         'paths': _paths,
+        if (_player.shuffleModeEnabled) 'queue': queuePaths,
         'current': current.value,
         'position': _player.position.inMilliseconds,
         'source': source.value,
@@ -334,6 +409,7 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
       index < 0
           ? Duration.zero
           : Duration(milliseconds: saved['position'] as int),
+      queue: [...?(saved['queue'] as List?)?.cast<String>()],
     );
   }
 }

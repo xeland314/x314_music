@@ -13,6 +13,12 @@ También se puede hacer desde el teléfono, sin la PC: menú → **Importar vide
 Admite MP4 con audio AAC y WebM con Opus (este último, desde Android 10).
 En Linux y Windows usa [FFmpeg](https://ffmpeg.org), que debe estar instalado.
 
+## Lista en curso
+
+Reproductor → **Sigue: …** muestra lo que suena, en su orden. Toca una canción para saltar a ella,
+arrástrala por el asa para cambiarla de puesto o deslízala para quitarla. Ni los archivos ni la
+playlist cambian.
+
 ## Letras
 
 Reproductor → **Letra**. Se buscan en [LRCLIB](https://lrclib.net/docs) (comunitaria, sin clave) o se

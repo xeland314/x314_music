@@ -216,26 +216,68 @@ void main() {
     await tester.tap(find.text(songs[20].title).last);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    await tester.ensureVisible(find.text('Lista · 21 de 30'));
+    expect(find.text(' · 21 de 30'), findsOneWidget);
+    final button = find.text('Sigue: ${songs[21].title}');
+    await tester.ensureVisible(button);
     await tester.pump();
-    await tester.tap(find.text('Lista · 21 de 30'));
+    await tester.tap(button);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
 
     // Se abre en la canción en curso, y tocar otra salta a ella.
-    ListTile row(int i) =>
-        tester.widget<ListTile>(find.byKey(ValueKey(songs[i].path)));
+    ListTile row(int i) => tester.widget<ListTile>(
+      find.descendant(
+        of: find.byKey(ValueKey(songs[i].path)),
+        matching: find.byType(ListTile),
+      ),
+    );
     expect(row(20).selected, isTrue);
     await tester.tap(find.byKey(ValueKey(songs[21].path)));
     await until(() => player.current.value == songs[21].path);
     await tester.pump(const Duration(milliseconds: 500));
     expect(row(21).selected, isTrue);
 
+    // Deslizar quita de la cola, no de la playlist; la que suena no se quita.
+    Future<void> swipe(int i) async {
+      await tester.drag(
+        find.byKey(ValueKey(songs[i].path)),
+        const Offset(-600, 0),
+      );
+      for (var n = 0; n < 4; n++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    await swipe(21);
+    expect(player.queuePaths, hasLength(30));
+    await swipe(22);
+    expect(player.queuePaths, isNot(contains(songs[22].path)));
+    expect(player.queuePaths, hasLength(29));
+    expect(library.folders.single.songs, hasLength(30));
+    expect(player.nextPath, songs[23].path);
+
+    // Arrastrar por el asa la cambia de puesto.
+    final handle = find.descendant(
+      of: find.byKey(ValueKey(songs[24].path)),
+      matching: find.byIcon(Icons.drag_handle),
+    );
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    for (var n = 0; n < 7; n++) {
+      await gesture.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await gesture.up();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(player.nextPath, songs[24].path);
+    await player.moveQueued(songs[22].path, 0); // ya no está: no hace nada
+    expect(player.queuePaths, hasLength(29));
+
     // Al barajar, la cola empieza por la que suena y no pierde ninguna.
     await player.setShuffleMode(AudioServiceShuffleMode.all);
     final shuffled = player.queuePaths;
     expect(shuffled.first, songs[21].path);
-    expect(shuffled.toSet(), files.keys.toSet());
+    expect(shuffled.toSet(), files.keys.toSet().difference({songs[22].path}));
     await player.playQueued(shuffled[5]);
     await until(() => player.current.value == shuffled[5]);
     await player.skipToNext();
@@ -243,6 +285,64 @@ void main() {
     expect(player.queuePaths, shuffled);
     await player.stop();
   });
+
+  for (final shuffle in [false, true]) {
+    testWidgets(
+      'cola editada${shuffle ? ' en aleatorio' : ''}: suena en ese orden',
+      (_) async {
+        // La duración delata qué archivo suena; al acabar, pasa solo al otro.
+        files = {for (var i = 1; i <= 7; i++) 'Mezcla/Pista   $i.wav': i + 1};
+        for (final f in files.entries) {
+          final file = File('${dir.path}/${f.key}');
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(silence(f.value));
+        }
+        final (library, player) = await open();
+        await library.pickFolder();
+        final mix = library.folders.single;
+        await player.playList(mix, start: mix.songs[3], shuffle: shuffle);
+        await until(() => player.playing && player.position > Duration.zero);
+        final now = player.current.value!;
+        expect(now, mix.songs[3].path);
+
+        // Lo que se quita y se mueve pasa por delante y por detrás de la que
+        // suena, que no debe cortarse.
+        await player.pause();
+        await player.removeQueued(now);
+        expect(player.queuePaths, hasLength(7));
+        final gone = mix.songs.first.path;
+        await player.removeQueued(gone);
+        final last = player.queuePaths.last;
+        await player.moveQueued(last, 0);
+        expect(player.queuePaths.first, last);
+        final short = [
+          'Mezcla/Pista   2.wav',
+          'Mezcla/Pista   3.wav',
+        ].firstWhere((p) => p != now);
+        var at = player.queuePaths.indexOf(now);
+        final before = player.queuePaths.indexOf(short) < at;
+        await player.moveQueued(short, before ? at : at + 1);
+        expect(player.current.value, now);
+        expect(player.nextPath, short);
+        expect(player.duration?.inSeconds, files[now]);
+
+        final queue = player.queuePaths;
+        expect(queue.toSet(), files.keys.toSet().difference({gone}));
+        await player.play();
+        for (at = queue.indexOf(now) + 1; at < queue.length && at < 5; at++) {
+          await until(
+            () =>
+                player.current.value == queue[at] &&
+                player.duration?.inSeconds == files[queue[at]],
+          );
+        }
+        await player.stop();
+
+        final (_, reopened) = await open();
+        expect(reopened.queuePaths, queue);
+      },
+    );
+  }
 
   testWidgets('recuerda cola, canción, posición y modos', (_) async {
     final (library, player) = await open();
