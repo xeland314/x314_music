@@ -20,7 +20,7 @@ class MiniPlayer extends StatelessWidget {
       final song = path == null ? null : library[path];
       if (song == null) return const SizedBox.shrink();
       return Material(
-        color: surface,
+        color: context.surfaceColor,
         child: SafeArea(
           top: false,
           child: ListTile(

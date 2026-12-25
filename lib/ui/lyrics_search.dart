@@ -155,10 +155,16 @@ class _ResultTile extends StatelessWidget {
       children: [
         Text(
           formatDuration(result.duration),
-          style: TextStyle(fontSize: 14, color: matches ? accent : muted),
+          style: TextStyle(
+            fontSize: 14,
+            color: matches ? context.accentColor : context.mutedColor,
+          ),
         ),
         if (matches)
-          const Text('Coincide', style: TextStyle(fontSize: 12, color: accent)),
+          Text(
+            'Coincide',
+            style: TextStyle(fontSize: 12, color: context.accentColor),
+          ),
       ],
     ),
     onTap: onTap,

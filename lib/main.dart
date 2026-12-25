@@ -4,6 +4,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'desktop/desktop_native.dart';
@@ -14,6 +15,7 @@ import 'native.dart';
 import 'player.dart';
 import 'ui/home_page.dart';
 import 'ui/theme.dart';
+import 'ui/theme_setting.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +36,9 @@ Future<void> main() async {
     () => MusicPlayer(prefs, library, native),
     desktop: desktop,
   );
-  runApp(MusicApp(library: library, player: player));
+  runApp(
+    MusicApp(library: library, player: player, theme: ThemeSetting(prefs)),
+  );
   await player.init();
   if (desktop) {
     // Vive tanto como la app.
@@ -73,23 +77,53 @@ Future<MusicPlayer> _startPlayer(
 }
 
 class MusicApp extends StatelessWidget {
-  const MusicApp({super.key, required this.library, required this.player});
+  const MusicApp({
+    super.key,
+    required this.library,
+    required this.player,
+    required this.theme,
+  });
 
   static final _navigator = GlobalKey<NavigatorState>();
 
   final Library library;
   final MusicPlayer player;
+  final ThemeSetting theme;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'x314 music',
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(),
-    navigatorKey: _navigator,
-    builder: (_, child) =>
-        DesktopShortcuts(player: player, navigator: _navigator, child: child!),
-    home: HomePage(library: library, player: player),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: theme,
+    builder: (_, mode, _) => MaterialApp(
+      title: 'x314 music',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: mode,
+      navigatorKey: _navigator,
+      builder: (context, child) => AnnotatedRegion(
+        value: _systemBars(Theme.of(context)),
+        child: DesktopShortcuts(
+          player: player,
+          navigator: _navigator,
+          child: child!,
+        ),
+      ),
+      home: HomePage(library: library, player: player, theme: theme),
+    ),
   );
+}
+
+/// Barras de Android a juego con el tema, con iconos que se distingan.
+SystemUiOverlayStyle _systemBars(ThemeData theme) {
+  final dark = theme.brightness == Brightness.dark;
+  return (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+      .copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: theme.scaffoldBackgroundColor,
+        systemNavigationBarIconBrightness: dark
+            ? Brightness.light
+            : Brightness.dark,
+      );
 }
 
 class _MissingMpv extends StatelessWidget {
@@ -99,7 +133,7 @@ class _MissingMpv extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'x314 music',
     debugShowCheckedModeBanner: false,
-    theme: buildTheme(),
+    theme: buildTheme(Brightness.dark),
     home: Scaffold(
       body: Center(
         child: Padding(

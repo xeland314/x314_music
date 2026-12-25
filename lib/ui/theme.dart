@@ -1,30 +1,48 @@
 import 'package:flutter/material.dart';
 
 const background = Color(0xFF14121A);
-const surface = Color(0xFF211D2B);
-const text = Color(0xFFF3EEF8);
-const muted = Color(0xFFA9A0B8);
 const accent = Color(0xFFFFB454);
 
-ThemeData buildTheme() {
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: accent,
-        brightness: Brightness.dark,
-      ).copyWith(
-        primary: accent,
-        onPrimary: background,
-        surface: background,
-        surfaceContainerHigh: surface,
-        surfaceContainerLow: surface,
-        onSurface: text,
-        onSurfaceVariant: muted,
+const _dark = (
+  background: background,
+  surface: Color(0xFF211D2B),
+  text: Color(0xFFF3EEF8),
+  muted: Color(0xFFA9A0B8),
+  accent: accent,
+  onAccent: background,
+);
+
+/// El naranja del oscuro no se lee sobre un fondo claro: aquí es más intenso.
+const _light = (
+  background: Color(0xFFFBF8FD),
+  surface: Color(0xFFEFEAF5),
+  text: Color(0xFF1D1926),
+  muted: Color(0xFF635A72),
+  accent: Color(0xFF8F5200),
+  onAccent: Colors.white,
+);
+
+ThemeData buildTheme(Brightness brightness) {
+  final palette = brightness == Brightness.dark ? _dark : _light;
+  final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
+      .copyWith(
+        primary: palette.accent,
+        onPrimary: palette.onAccent,
+        surface: palette.background,
+        // El menú: en claro, el tono generado desentona con el resto.
+        surfaceContainer: brightness == Brightness.light
+            ? palette.surface
+            : null,
+        surfaceContainerHigh: palette.surface,
+        surfaceContainerLow: palette.surface,
+        onSurface: palette.text,
+        onSurfaceVariant: palette.muted,
       );
   return ThemeData(
     colorScheme: scheme,
-    scaffoldBackgroundColor: background,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: background,
+    scaffoldBackgroundColor: palette.background,
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.background,
       scrolledUnderElevation: 0,
     ),
     listTileTheme: const ListTileThemeData(
@@ -32,6 +50,19 @@ ThemeData buildTheme() {
     ),
   );
 }
+
+/// Colores del tema en uso.
+extension ThemeColors on BuildContext {
+  ColorScheme get _scheme => Theme.of(this).colorScheme;
+  Color get accentColor => _scheme.primary;
+  Color get mutedColor => _scheme.onSurfaceVariant;
+  Color get surfaceColor => _scheme.surfaceContainerHigh;
+}
+
+/// Corazón de las favoritas.
+Color favoriteColor(Brightness brightness) => brightness == Brightness.dark
+    ? colorFor('Favoritos')
+    : const Color(0xFFD0304C);
 
 /// Color propio de cada playlist, siempre el mismo para el mismo nombre.
 Color colorFor(String name) {

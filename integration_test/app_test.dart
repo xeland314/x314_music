@@ -15,6 +15,7 @@ import 'package:x314_music/main.dart';
 import 'package:x314_music/native.dart';
 import 'package:x314_music/player.dart';
 import 'package:x314_music/ui/theme.dart';
+import 'package:x314_music/ui/theme_setting.dart';
 
 /// WAV mono de 8 kHz en silencio.
 Uint8List silence(int seconds) {
@@ -104,7 +105,13 @@ void main() {
     tester,
   ) async {
     final (library, player) = await open();
-    await tester.pumpWidget(MusicApp(library: library, player: player));
+    await tester.pumpWidget(
+      MusicApp(
+        library: library,
+        player: player,
+        theme: ThemeSetting(await SharedPreferences.getInstance()),
+      ),
+    );
     await tester.tap(find.text('Elegir carpeta'));
     await tester.pumpAndSettle();
     expect(find.text('Rock'), findsOneWidget);
@@ -238,7 +245,13 @@ void main() {
     await until(() => player.playing && player.position > Duration.zero);
     expect(player.queuePaths, [for (final s in songs) s.path]);
 
-    await tester.pumpWidget(MusicApp(library: library, player: player));
+    await tester.pumpWidget(
+      MusicApp(
+        library: library,
+        player: player,
+        theme: ThemeSetting(await SharedPreferences.getInstance()),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text(songs[20].title).last);
     await tester.pump(const Duration(seconds: 1));
@@ -430,7 +443,13 @@ void main() {
     addTearDown(() => library.lyrics.save(song.path, const Lyrics()));
     await player.playList(rock, start: song);
     await until(() => player.playing);
-    await tester.pumpWidget(MusicApp(library: library, player: player));
+    await tester.pumpWidget(
+      MusicApp(
+        library: library,
+        player: player,
+        theme: ThemeSetting(await SharedPreferences.getInstance()),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text(song.title).last);
     await tester.pump(const Duration(seconds: 1));

@@ -37,7 +37,7 @@ class PlaylistPage extends StatelessWidget {
                         ? 'Toca el corazón de una canción para guardarla aquí.'
                         : 'Esta carpeta ya no tiene canciones.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: muted),
+                    style: TextStyle(color: context.mutedColor),
                   ),
                 ),
               )
@@ -79,7 +79,7 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 countSongs(list.songs.length),
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: context.mutedColor),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -175,7 +175,7 @@ class FavoriteButton extends StatelessWidget {
     onPressed: onPressed,
     icon: Icon(
       favorite ? Icons.favorite : Icons.favorite_border,
-      color: favorite ? colorFor('Favoritos') : null,
+      color: favorite ? favoriteColor(Theme.of(context).brightness) : null,
     ),
   );
 }

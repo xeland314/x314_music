@@ -91,7 +91,10 @@ class _LyricsPageState extends State<LyricsPage> {
                         Text(
                           song.artist,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: muted, fontSize: 14),
+                          style: TextStyle(
+                            color: context.mutedColor,
+                            fontSize: 14,
+                          ),
                         ),
                     ],
                   ),
@@ -380,8 +383,8 @@ class _Line extends StatelessWidget {
                   height: 1.3,
                   fontWeight: FontWeight.w600,
                   color: switch (state) {
-                    _LineState.active => accent,
-                    _LineState.waiting => muted,
+                    _LineState.active => context.accentColor,
+                    _LineState.waiting => context.mutedColor,
                     _LineState.plain => null,
                   },
                 ),
@@ -392,7 +395,7 @@ class _Line extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     height: 1.35,
-                    color: active ? null : muted,
+                    color: active ? null : context.mutedColor,
                   ),
                 ),
             ],
@@ -422,7 +425,7 @@ class _AdjustBar extends StatelessWidget {
         .toStringAsFixed(1)
         .replaceAll('.', ',');
     return Material(
-      color: surface,
+      color: context.surfaceColor,
       child: SafeArea(
         top: false,
         child: Padding(

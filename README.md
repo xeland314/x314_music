@@ -33,6 +33,10 @@ Menú → **Guardar copia de seguridad**: favoritos, nombres editados, letras y 
 archivo JSON. **Restaurar copia** lo suma a lo que haya, también en otro teléfono o PC con las mismas
 carpetas. La música no va en la copia.
 
+## Tema
+
+Menú → **Tema**: claro, oscuro (el de siempre) o el del sistema. El widget es siempre oscuro.
+
 ## Escritorio
 
 La misma app: elige la carpeta y cada subcarpeta es una playlist. Se maneja también con las teclas

@@ -8,12 +8,19 @@ import 'mini_player.dart';
 import 'playlist_page.dart';
 import 'search_page.dart';
 import 'theme.dart';
+import 'theme_setting.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.library, required this.player});
+  const HomePage({
+    super.key,
+    required this.library,
+    required this.player,
+    required this.theme,
+  });
 
   final Library library;
   final MusicPlayer player;
+  final ThemeSetting theme;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -32,11 +39,11 @@ class HomePage extends StatelessWidget {
                 ),
               ),
             ),
-          if (library.folderUri != null)
-            PopupMenuButton<VoidCallback>(
-              tooltip: 'Opciones',
-              onSelected: (action) => action(),
-              itemBuilder: (_) => [
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'Opciones',
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              if (library.folderUri != null) ...[
                 PopupMenuItem(
                   value: () => importVideos(context, library),
                   enabled: library.importing == null,
@@ -59,8 +66,14 @@ class HomePage extends StatelessWidget {
                   value: () => restoreBackup(context, library),
                   child: const Text('Restaurar copia'),
                 ),
+                const PopupMenuDivider(),
               ],
-            ),
+              PopupMenuItem(
+                value: () => chooseTheme(context, theme),
+                child: const Text('Tema'),
+              ),
+            ],
+          ),
         ],
         bottom: _progress(library),
       ),
@@ -139,7 +152,7 @@ class _Playlists extends StatelessWidget {
         if (error != null)
           SliverToBoxAdapter(
             child: ListTile(
-              leading: const Icon(Icons.error_outline, color: accent),
+              leading: Icon(Icons.error_outline, color: context.accentColor),
               title: Text(error),
             ),
           ),
@@ -198,7 +211,7 @@ class _PlaylistTile extends StatelessWidget {
         Text(
           countSongs(playlist.songs.length),
           maxLines: 1,
-          style: const TextStyle(color: muted, fontSize: 13),
+          style: TextStyle(color: context.mutedColor, fontSize: 13),
         ),
       ],
     ),

@@ -57,10 +57,10 @@ class _SearchPageState extends State<SearchPage> {
           ],
         ),
         body: found.isEmpty && _query.text.trim().isNotEmpty
-            ? const Center(
+            ? Center(
                 child: Text(
                   'Ninguna canción coincide.',
-                  style: TextStyle(color: muted),
+                  style: TextStyle(color: context.mutedColor),
                 ),
               )
             : Narrow(

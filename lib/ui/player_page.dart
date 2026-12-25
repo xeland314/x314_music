@@ -101,8 +101,8 @@ class PlayerPage extends StatelessWidget {
                                             song.artist,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: muted,
+                                            style: TextStyle(
+                                              color: context.mutedColor,
                                               fontSize: 16,
                                             ),
                                           ),
@@ -174,10 +174,10 @@ class _SeekBarState extends State<_SeekBar> {
               },
             ),
             DefaultTextStyle.merge(
-              style: const TextStyle(
-                color: muted,
+              style: TextStyle(
+                color: context.mutedColor,
                 fontSize: 13,
-                fontFeatures: [FontFeature.tabularFigures()],
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -206,11 +206,11 @@ class _Controls extends StatelessWidget {
       StreamBuilder<bool>(
         stream: player.shuffleStream,
         initialData: player.shuffling,
-        builder: (_, snapshot) {
+        builder: (context, snapshot) {
           final on = snapshot.data!;
           return IconButton(
             tooltip: on ? 'Desactivar aleatorio' : 'Activar aleatorio',
-            color: on ? accent : muted,
+            color: on ? context.accentColor : context.mutedColor,
             onPressed: () => player.setShuffleMode(
               on ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all,
             ),
@@ -234,7 +234,7 @@ class _Controls extends StatelessWidget {
       StreamBuilder<LoopMode>(
         stream: player.loopStream,
         initialData: player.loop,
-        builder: (_, snapshot) {
+        builder: (context, snapshot) {
           final (tooltip, icon, next) = switch (snapshot.data!) {
             LoopMode.off => (
               'Sin repetir',
@@ -254,7 +254,9 @@ class _Controls extends StatelessWidget {
           };
           return IconButton(
             tooltip: tooltip,
-            color: snapshot.data == LoopMode.off ? muted : accent,
+            color: snapshot.data == LoopMode.off
+                ? context.mutedColor
+                : context.accentColor,
             onPressed: () => player.setRepeatMode(next),
             icon: Icon(icon),
           );
@@ -278,7 +280,7 @@ class _SleepButton extends StatelessWidget {
       tooltip: at == null
           ? 'Temporizador de apagado'
           : 'Se apaga a las ${TimeOfDay.fromDateTime(at).format(context)}',
-      color: at == null ? null : accent,
+      color: at == null ? null : context.accentColor,
       icon: Icon(at == null ? Icons.bedtime_outlined : Icons.bedtime),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
