@@ -66,7 +66,8 @@ void main() {
       await file.parent.create(recursive: true);
       await file.writeAsBytes(silence(f.value));
     }
-    await (await SharedPreferences.getInstance()).clear();
+    // En memoria: las de verdad son las de la app instalada.
+    SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           channel,
@@ -87,7 +88,11 @@ void main() {
   Future<(Library, MusicPlayer)> open() async {
     final prefs = await SharedPreferences.getInstance();
     final native = Native();
-    final library = Library(prefs, native);
+    final library = Library(
+      prefs,
+      native,
+      lyrics: LyricsStore(File('${dir.path}/lyrics.json')),
+    );
     final player = MusicPlayer(prefs, library, native);
     await player.init();
     return (library, player);
@@ -440,7 +445,6 @@ void main() {
         translation: 'first\nsecond\nthird',
       ),
     );
-    addTearDown(() => library.lyrics.save(song.path, const Lyrics()));
     await player.playList(rock, start: song);
     await until(() => player.playing);
     await tester.pumpWidget(

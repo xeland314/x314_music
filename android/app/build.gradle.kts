@@ -30,6 +30,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Otra app para Android: las pruebas y `flutter run` no reemplazan la
+            // instalada ni tocan sus datos.
+            applicationIdSuffix = ".debug"
+        }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
