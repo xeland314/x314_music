@@ -149,6 +149,33 @@ void main() {
     await player.stop();
   });
 
+  testWidgets('auriculares: una pulsación pausa, dos pasan a la siguiente', (
+    _,
+  ) async {
+    final (library, player) = await open();
+    await library.pickFolder();
+    final rock = library.folders.firstWhere((p) => p.name == 'Rock');
+    await player.playList(rock, shuffle: false);
+    await until(() => player.playing && player.position > Duration.zero);
+
+    // Dos pulsaciones lentas: pausa y reanuda la misma canción.
+    await player.click();
+    await until(() => !player.playing);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    await player.click();
+    await until(() => player.playing);
+    expect(player.current.value, rock.songs.first.path);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+
+    // Dos rápidas, sin esperar a que termine la primera, como llegan de Android.
+    final first = player.click();
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    await Future.wait([first, player.click()]);
+    await until(() => player.current.value == rock.songs.last.path);
+    await until(() => player.playing && player.position > Duration.zero);
+    await player.stop();
+  });
+
   testWidgets('aleatorio: suena la canción que se muestra', (_) async {
     // La duración delata qué archivo está abierto de verdad.
     files = {for (var i = 1; i <= 8; i++) 'Mezcla/Pista   $i.wav': i + 10};

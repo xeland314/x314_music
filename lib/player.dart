@@ -20,6 +20,9 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
 
   static const _saveEvery = Duration(seconds: 10);
 
+  /// Máximo entre dos pulsaciones del auricular para contarlas como una doble.
+  static const _doubleClick = Duration(milliseconds: 500);
+
   final SharedPreferences _prefs;
   final Library _library;
   final Native _native;
@@ -29,6 +32,7 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
   var _order = PlayOrder();
   bool _loading = false;
   Timer? _sleepTimer;
+  Timer? _clickTimer;
 
   /// Canción en curso (ruta), o null si no hay cola.
   final current = ValueNotifier<String?>(null);
@@ -186,6 +190,21 @@ class MusicPlayer extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> toggle() => _player.playing ? pause() : play();
+
+  /// Botón de los auriculares: una pulsación pausa o reanuda; dos seguidas pasan
+  /// a la siguiente. La primera actúa al momento, sin esperar a la segunda.
+  @override
+  Future<void> click([MediaButton button = MediaButton.media]) async {
+    final second = _clickTimer?.isActive ?? false;
+    _clickTimer?.cancel();
+    if (button != MediaButton.media) return super.click(button);
+    if (!second) {
+      _clickTimer = Timer(_doubleClick, () {});
+      return toggle();
+    }
+    await skipToNext();
+    await play();
+  }
 
   @override
   Future<void> play() async {
