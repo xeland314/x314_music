@@ -15,7 +15,7 @@ nombre="x314-music_${version}_windows-x64"
 salida="$PWD/build"
 
 # Git Bash usa rutas /d/…, que NSIS no entiende.
-nativa() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+nativa() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
 if command -v cygpath >/dev/null; then
   # Sin esto, Git Bash también cambiaría las opciones.
   export MSYS2_ARG_CONV_EXCL='*'

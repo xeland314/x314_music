@@ -74,7 +74,7 @@ Section
   ; Al actualizar, no deja archivos de la versión anterior.
   !insertmacro BORRAR_PROGRAMA
   SetOutPath "$INSTDIR"
-  File /r "${ORIGEN}/*"
+  File /r "${ORIGEN}\*"
   WriteUninstaller "$INSTDIR\desinstalar.exe"
   CreateShortcut "$SMPROGRAMS\${NOMBRE}.lnk" "$INSTDIR\${EXE}"
 
