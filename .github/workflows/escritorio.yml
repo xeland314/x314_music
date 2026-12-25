@@ -21,7 +21,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
-      - run: choco install ffmpeg -y --no-progress
+      - run: choco install ffmpeg nsis -y --no-progress
       - run: flutter test
       - run: flutter build windows --release
       - name: Detalle del fallo
@@ -48,6 +48,11 @@ jobs:
           [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
           $image.Save("$pwd/captura.png")
           Stop-Process $app
+      - name: Crear el instalador y el ZIP portable
+        shell: bash
+        run: |
+          export PATH="$PATH:/c/Program Files (x86)/NSIS"
+          tool/empaquetar_windows.sh
       - uses: actions/upload-artifact@v4
         with:
           name: captura-windows
@@ -55,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: x314-music-windows-x64
-          path: build/windows/x64/runner/Release
+          path: build/x314-music_*_windows-x64_*
 
   linux:
     # La más antigua disponible, para que el paquete valga en más sistemas.

@@ -49,9 +49,11 @@ multimedia y los controles del sistema, y con el teclado: **espacio** (pausa), *
     sudo apt install ./build/x314-music_*.deb
 
 **Windows** (10 o superior, 64 bits). Se compila en Windows con Visual Studio (C++), o en GitHub:
-Actions → **Escritorio** → *Run workflow*. No tiene instalador: extrae el ZIP y abre `x314_music.exe`.
+Actions → **Escritorio** → *Run workflow*. Salen un instalador, que no pide administrador, y un ZIP
+portable: extráelo y abre `x314_music.exe`. Desinstalar conserva favoritos, letras y ajustes.
 
     flutter build windows --release
+    tool/empaquetar_windows.sh    # en Git Bash, con NSIS
 
 ## Compilar e instalar en Android
 
