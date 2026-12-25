@@ -90,6 +90,9 @@ Future<void> _showSkipped(
   ),
 );
 
+Iterable<Playlist> _withAlbums(List<Playlist> folders) =>
+    folders.expand((f) => [f, ..._withAlbums(f.albums)]);
+
 class _FolderDialog extends StatefulWidget {
   const _FolderDialog({required this.library, required this.count});
 
@@ -117,17 +120,22 @@ class _FolderDialogState extends State<_FolderDialog> {
       child: ListView(
         shrinkWrap: true,
         children: [
-          for (final p in widget.library.folders)
-            if (p.songs.first.folder.isNotEmpty)
+          for (final p in _withAlbums(widget.library.folders))
+            if (p.path.isNotEmpty)
               ListTile(
-                contentPadding: EdgeInsets.zero,
+                contentPadding: EdgeInsets.only(
+                  left: 24.0 * '/'.allMatches(p.path).length,
+                ),
                 leading: Cover(name: p.name, size: 40),
                 title: Text(p.name),
-                onTap: () => Navigator.of(context).pop(p.name),
+                onTap: () => Navigator.of(context).pop(p.path),
               ),
           TextField(
             controller: _name,
-            decoration: const InputDecoration(labelText: 'Playlist nueva'),
+            decoration: const InputDecoration(
+              labelText: 'Playlist nueva',
+              helperText: 'Para un álbum: Artista/Álbum',
+            ),
           ),
         ],
       ),
@@ -140,12 +148,15 @@ class _FolderDialogState extends State<_FolderDialog> {
       ValueListenableBuilder(
         valueListenable: _name,
         builder: (context, value, _) {
-          final name = value.text.replaceAll('/', '-').trim();
+          final parts = [
+            for (final part in value.text.split('/'))
+              if (part.trim() case final name when name.isNotEmpty) name,
+          ];
           return FilledButton(
             // Una carpeta que empieza por punto quedaría oculta.
-            onPressed: name.isEmpty || name.startsWith('.')
+            onPressed: parts.isEmpty || parts.any((n) => n.startsWith('.'))
                 ? null
-                : () => Navigator.of(context).pop(name),
+                : () => Navigator.of(context).pop(parts.join('/')),
             child: const Text('Crear'),
           );
         },

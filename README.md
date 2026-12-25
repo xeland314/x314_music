@@ -2,6 +2,18 @@
 
 Reproductor para música local, en Android, Linux y Windows. Cada subcarpeta de la carpeta elegida es una playlist.
 
+## Carpetas y álbumes
+
+    Rock/…                      playlist
+    Twice/Between 1&2/…         álbum, dentro de Twice
+    Twice/The Feels.m4a         suelta: sencillo o sin clasificar
+
+Una carpeta con subcarpetas muestra sus álbumes y debajo las sueltas, y se puede reproducir entera.
+
+Al mover una canción de carpeta conserva su favorito, nombre editado y letra: se reconoce por el
+nombre del archivo, que no debe cambiar ni repetirse. Muévela en vez de copiarla y borrar la
+original después.
+
 ## Pasar la música al teléfono
 
     tool/extraer_audio.sh [ORIGEN] [DESTINO]

@@ -176,8 +176,27 @@ void main() {
     await tester.tap(find.text('restaurar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Restaurar'));
+    // Las letras se cargaron en tiempo real: hay que dejarlo avanzar.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
     expect(library.favorites.songs, hasLength(1));
     expect(find.textContaining('Copia restaurada'), findsOneWidget);
+  });
+
+  test('una copia anterior encuentra las canciones movidas', () async {
+    final a = await phone('a');
+    file = const Backup(
+      favorites: {'Seal/Bon Jovi   Always.m4a', 'Seal/otra.m4a'},
+      edits: {
+        'Seal/Bon Jovi   Always.m4a': SongNames(title: 'Siempre', artist: ''),
+      },
+      lyrics: {},
+    ).encode();
+    final backup = (await a.pickBackup())!;
+    expect(backup.favorites, {always, 'Seal/otra.m4a'});
+    await a.restore(backup);
+    expect(a.favorites.songs.single.title, 'Siempre');
   });
 }

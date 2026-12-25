@@ -156,64 +156,8 @@ class _Playlists extends StatelessWidget {
               title: Text(error),
             ),
           ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          sliver: SliverGrid.builder(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 220,
-              mainAxisSpacing: 20,
-              crossAxisSpacing: 16,
-              childAspectRatio: .74,
-            ),
-            itemCount: playlists.length,
-            itemBuilder: (context, i) => _PlaylistTile(
-              playlist: playlists[i],
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => PlaylistPage(
-                    playlist: playlists[i],
-                    library: library,
-                    player: player,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        PlaylistGrid(playlists: playlists, library: library, player: player),
       ],
     );
   }
-}
-
-class _PlaylistTile extends StatelessWidget {
-  const _PlaylistTile({required this.playlist, required this.onTap});
-
-  final Playlist playlist;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        LayoutBuilder(
-          builder: (_, box) => Cover(name: playlist.name, size: box.maxWidth),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          playlist.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        Text(
-          countSongs(playlist.songs.length),
-          maxLines: 1,
-          style: TextStyle(color: context.mutedColor, fontSize: 13),
-        ),
-      ],
-    ),
-  );
 }

@@ -13,13 +13,29 @@ enum PlaylistKind { all, favorites, folder }
 
 @immutable
 class Playlist {
-  const Playlist(this.kind, this.name, this.songs);
+  const Playlist(
+    this.kind,
+    this.name,
+    this.songs, {
+    this.path = '',
+    this.albums = const [],
+    List<Song>? loose,
+  }) : loose = loose ?? songs;
 
   final PlaylistKind kind;
   final String name;
+
+  /// Todas, en el orden en que suenan: las de los álbumes y luego las sueltas.
   final List<Song> songs;
 
-  String get id => '${kind.name}:$name';
+  /// Carpeta que representa, relativa a la elegida; vacía si es la raíz.
+  final String path;
+
+  /// Una por subcarpeta: los álbumes de un artista.
+  final List<Playlist> albums;
+
+  /// Las que no están en ningún álbum.
+  final List<Song> loose;
 }
 
 /// Resultado de una importación: cuántas entraron y por qué fallaron las demás.
@@ -50,6 +66,9 @@ class Library extends ChangeNotifier {
   Map<String, String> _files = const {}; // ruta relativa → URI
   Map<String, Song> _songs = const {};
 
+  /// Las carpetas de primer nivel; las demás van dentro, como álbumes.
+  List<Playlist> folders = const [];
+
   bool scanning = false;
   String? error;
 
@@ -69,25 +88,41 @@ class Library extends ChangeNotifier {
       if (isFavorite(s.path)) s,
   ]);
 
-  List<Playlist> get folders {
-    final groups = <String, List<Song>>{};
-    for (final song in _songs.values) {
-      (groups[song.folder] ??= []).add(song);
+  /// La playlist de la carpeta de [song]: su álbum, si está en uno.
+  Playlist folderOf(Song song) => _folderAt(song.folder, folders)!;
+
+  static Playlist? _folderAt(String path, List<Playlist> among) {
+    for (final f in among) {
+      if (f.path == path) return f;
+      if (path.startsWith('${f.path}/')) return _folderAt(path, f.albums);
     }
-    final names = groups.keys.toList()..sort(_compare);
-    return [
-      for (final n in names)
-        Playlist(
-          PlaylistKind.folder,
-          n.isEmpty ? 'Sin carpeta' : n,
-          groups[n]!,
-        ),
-    ];
+    return null;
   }
 
-  /// La playlist de la carpeta de [song].
-  Playlist folderOf(Song song) =>
-      folders.firstWhere((p) => p.songs.first.folder == song.folder);
+  /// [songs] son todas las que hay dentro de [path], también en subcarpetas.
+  static Playlist _folder(String path, List<Song> songs) {
+    final loose = <Song>[];
+    final inside = <String, List<Song>>{};
+    final start = path.isEmpty ? 0 : path.length + 1;
+    for (final song in songs) {
+      final cut = song.path.indexOf('/', start);
+      if (cut < 0) {
+        loose.add(song);
+      } else {
+        (inside[song.path.substring(0, cut)] ??= []).add(song);
+      }
+    }
+    final paths = inside.keys.toList()..sort(_compare);
+    final albums = [for (final p in paths) _folder(p, inside[p]!)];
+    return Playlist(
+      PlaylistKind.folder,
+      path.split('/').last,
+      [for (final a in albums) ...a.songs, ...loose],
+      path: path,
+      albums: albums,
+      loose: loose,
+    );
+  }
 
   /// Canciones que contienen todas las palabras de [query].
   List<Song> search(String query) {
@@ -106,7 +141,7 @@ class Library extends ChangeNotifier {
   Playlist? refresh(Playlist p) => switch (p.kind) {
     PlaylistKind.all => all,
     PlaylistKind.favorites => favorites,
-    PlaylistKind.folder => folders.where((f) => f.name == p.name).firstOrNull,
+    PlaylistKind.folder => _folderAt(p.path, folders),
   };
 
   Future<void> pickFolder() async {
@@ -134,7 +169,9 @@ class Library extends ChangeNotifier {
         error = 'Ya no hay permiso para leer la carpeta. Elígela otra vez.';
       } else {
         final found = await _native.listAudio(folder);
-        _setFiles({for (final f in found) f.path: f.uri});
+        final files = {for (final f in found) f.path: f.uri};
+        await _followMoved(files.keys.toSet());
+        _setFiles(files);
         await _prefs.setString('files', jsonEncode(_files));
         if (_files.isEmpty) error = 'No hay archivos de audio en esa carpeta.';
       }
@@ -143,6 +180,72 @@ class Library extends ChangeNotifier {
     } finally {
       scanning = false;
       notifyListeners();
+    }
+  }
+
+  /// Canciones de [known] que cambiaron de carpeta: ruta anterior → actual. Se
+  /// reconocen por el nombre del archivo; si varias lo comparten, no se adivina.
+  static Map<String, String> _findMoved(
+    Iterable<String> known,
+    Set<String> files, {
+    Set<String> before = const {},
+  }) {
+    String name(String path) => path.split('/').last;
+    final gone = <String, List<String>>{};
+    for (final path in known.toSet().difference(files)) {
+      (gone[name(path)] ??= []).add(path);
+    }
+    final present = <String, List<String>>{};
+    for (final path in files) {
+      if (gone.containsKey(name(path))) (present[name(path)] ??= []).add(path);
+    }
+    return {
+      for (final e in gone.entries)
+        if ((e.value, present[e.key]) case ([final from], [final to])
+            // Si ya estaban las dos, eran dos canciones y se borró una.
+            when !(before.contains(from) && before.contains(to)))
+          from: to,
+    };
+  }
+
+  /// Lleva favoritos, nombres y letras a las canciones que cambiaron de carpeta.
+  Future<void> _followMoved(Set<String> files) async {
+    var texts = const <String, Lyrics>{};
+    try {
+      await lyrics.loaded;
+      texts = lyrics.all;
+    } on Exception catch (e) {
+      debugPrint('No se pudieron leer las letras: $e');
+    }
+    final before = _files.keys.toSet();
+    final moved = _findMoved(
+      {...before, ..._favorites, ..._edits.keys, ...texts.keys},
+      files,
+      before: before,
+    );
+    if (moved.isEmpty) return;
+
+    // Lo que ya tenga la canción en su sitio nuevo no se pisa.
+    final newTexts = <String, Lyrics>{};
+    for (final MapEntry(key: from, value: to) in moved.entries) {
+      if (_favorites.remove(from)) _favorites.add(to);
+      if (_edits[from] case final names? when !_edits.containsKey(to)) {
+        _edits[to] = names;
+        _edits.remove(from);
+      }
+      if (texts[from] case final text? when !texts.containsKey(to)) {
+        newTexts[to] = text;
+        newTexts[from] = const Lyrics();
+      }
+    }
+    await _saveFavorites();
+    await _saveEdits();
+    if (newTexts.isEmpty) return;
+    try {
+      await lyrics.saveAll(newTexts);
+    } on Exception catch (e) {
+      // Siguen guardadas con la ruta anterior: se reintenta al volver a escanear.
+      debugPrint('No se pudieron mover las letras: $e');
     }
   }
 
@@ -214,11 +317,17 @@ class Library extends ChangeNotifier {
     return true;
   }
 
-  /// La copia que elija el usuario; null si cancela. Lanza [FormatException]
-  /// si el archivo no es una copia.
+  /// La copia que elija el usuario, con las canciones donde están ahora; null
+  /// si cancela. Lanza [FormatException] si el archivo no es una copia.
   Future<Backup?> pickBackup() async {
     final uri = await _native.pickFile();
-    return uri == null ? null : Backup.decode(await _native.readText(uri));
+    if (uri == null) return null;
+    final backup = Backup.decode(await _native.readText(uri));
+    final paths = backup.paths;
+    return backup.relocate(
+      _findMoved(paths, _files.keys.toSet())
+        ..removeWhere((_, to) => paths.contains(to)),
+    );
   }
 
   /// Suma [backup] a lo que ya hay; si algo choca, gana la copia.
@@ -253,6 +362,12 @@ class Library extends ChangeNotifier {
       return byArtist != 0 ? byArtist : _compare(a.title, b.title);
     });
     _songs = {for (final s in songs) s.path: s};
+    final root = _folder('', songs);
+    folders = [
+      ...root.albums,
+      if (root.loose.isNotEmpty)
+        Playlist(PlaylistKind.folder, 'Sin carpeta', root.loose),
+    ];
   }
 
   static int _compare(String a, String b) {

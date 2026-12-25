@@ -57,6 +57,13 @@ class Backup {
   /// Canciones de las que guarda algo.
   Set<String> get paths => {...favorites, ...edits.keys, ...lyrics.keys};
 
+  /// La misma copia con las rutas de [moved] (anterior → actual) cambiadas.
+  Backup relocate(Map<String, String> moved) => Backup(
+    favorites: {for (final p in favorites) moved[p] ?? p},
+    edits: {for (final e in edits.entries) moved[e.key] ?? e.key: e.value},
+    lyrics: {for (final e in lyrics.entries) moved[e.key] ?? e.key: e.value},
+  );
+
   String encode() => const JsonEncoder.withIndent(' ').convert({
     'app': _app,
     'version': _version,

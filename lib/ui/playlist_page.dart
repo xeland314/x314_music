@@ -25,7 +25,7 @@ class PlaylistPage extends StatelessWidget {
     builder: (context, _) {
       final list =
           library.refresh(playlist) ??
-          Playlist(playlist.kind, playlist.name, const []);
+          Playlist(playlist.kind, playlist.name, const [], path: playlist.path);
       return Scaffold(
         appBar: AppBar(title: Text(list.name)),
         body: list.songs.isEmpty
@@ -42,21 +42,126 @@ class PlaylistPage extends StatelessWidget {
                 ),
               )
             : Narrow(
-                child: ListView.builder(
-                  itemCount: list.songs.length + 1,
-                  itemBuilder: (context, i) => i == 0
-                      ? _Header(list: list, player: player)
-                      : SongTile(
-                          song: list.songs[i - 1],
-                          list: list,
-                          library: library,
-                          player: player,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: _Header(list: list, player: player),
+                    ),
+                    if (list.albums.isNotEmpty)
+                      PlaylistGrid(
+                        playlists: list.albums,
+                        library: library,
+                        player: player,
+                      ),
+                    if (list.albums.isNotEmpty && list.loose.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: ListTile(
+                          title: Text(
+                            'Canciones sueltas',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                         ),
+                      ),
+                    SliverList.builder(
+                      itemCount: list.loose.length,
+                      itemBuilder: (_, i) => SongTile(
+                        song: list.loose[i],
+                        list: list,
+                        library: library,
+                        player: player,
+                      ),
+                    ),
+                  ],
                 ),
               ),
         bottomNavigationBar: MiniPlayer(library: library, player: player),
       );
     },
+  );
+}
+
+/// "17 canciones · 3 álbumes".
+String describe(Playlist list) {
+  final songs = countSongs(list.songs.length);
+  final count = list.albums.length;
+  if (count == 0) return songs;
+  // Si dentro hay más niveles, son artistas u otra cosa, no álbumes.
+  final nested = list.albums.any((a) => a.albums.isNotEmpty);
+  final (one, many) = nested ? ('carpeta', 'carpetas') : ('álbum', 'álbumes');
+  return '$songs · $count ${count == 1 ? one : many}';
+}
+
+/// Portadas que abren su playlist; va dentro de un CustomScrollView.
+class PlaylistGrid extends StatelessWidget {
+  const PlaylistGrid({
+    super.key,
+    required this.playlists,
+    required this.library,
+    required this.player,
+  });
+
+  final List<Playlist> playlists;
+  final Library library;
+  final MusicPlayer player;
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+    sliver: SliverGrid.builder(
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 220,
+        mainAxisSpacing: 20,
+        crossAxisSpacing: 16,
+        childAspectRatio: .74,
+      ),
+      itemCount: playlists.length,
+      itemBuilder: (context, i) => _PlaylistTile(
+        playlist: playlists[i],
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PlaylistPage(
+              playlist: playlists[i],
+              library: library,
+              player: player,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PlaylistTile extends StatelessWidget {
+  const _PlaylistTile({required this.playlist, required this.onTap});
+
+  final Playlist playlist;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (_, box) => Cover(name: playlist.name, size: box.maxWidth),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          playlist.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        Text(
+          describe(playlist),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: context.mutedColor, fontSize: 13),
+        ),
+      ],
+    ),
   );
 }
 
@@ -77,10 +182,7 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                countSongs(list.songs.length),
-                style: TextStyle(color: context.mutedColor),
-              ),
+              Text(describe(list), style: TextStyle(color: context.mutedColor)),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -128,12 +230,15 @@ class SongTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final favorite = library.isFavorite(song.path);
     final subtitle = showFolder
-        ? [song.artist, song.folder].where((t) => t.isNotEmpty).join(' · ')
+        ? [
+            song.artist,
+            song.folder.replaceAll('/', ' · '),
+          ].where((t) => t.isNotEmpty).join(' · ')
         : song.artist.isNotEmpty
         ? song.artist
         : list.kind == PlaylistKind.folder
         ? null
-        : song.folder;
+        : song.folder.replaceAll('/', ' · ');
     return ListTile(
       selected: player.current.value == song.path,
       title: Text(song.title, maxLines: 2, overflow: TextOverflow.ellipsis),
